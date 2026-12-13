@@ -1,0 +1,117 @@
+# TEMPLATE of the full benchmark (whole-genome hs37d5 bundle; NOT runnable before the bundle and
+# the sources exist).  Make each source first, e.g.
+#   make_source.py /home/projects/gabriel/simKaryo/Down_1.bam --bundle $WG_BUNDLE \
+#       --subsample 0.25 --seed 1 --name wg_sim_Down
+# (simKaryo tag 1 is ~45M single-end reads; 0.25 -> ~11M reads.  A source that is both a ChASM
+# panel source and a test source of a dataset is split in two halves by read name (panel /
+# tests, panel_reads: disjoint), so it needs ~2e7 reads for N = 1e6 after a 1/2 transform and a
+# strong GC bias.)  Empirical euploid libraries (notes/data_inventory.md): XX cth842 (0.37x SE
+# aDNA), BC25 (0.15x SE aDNA, probable XX), HGDP00868 (6x PE); XY Ajv58 (2x SE aDNA), Labrana
+# (3.2x SE aDNA), Bichon (7.5x SE aDNA, already MAPQ >= 30), SS6004475 / SS6004480 (40x PE),
+# HGDP00545 (19x PE); positive control 22994 (--truth XXY, 0.05x).
+#
+# ChASM cohort panels: every simKaryo file of one karyotype is a subsample of ONE simulated
+# individual (simKaryo/cmdssubsample), so the sim panels are single-individual by construction
+# (flag single_individual_panel; the panel reads are disjoint from the test reads).  The
+# empirical panels use every euploid library available per sex, still far below ChASM's 30
+# individuals per protocol (flag panel_individuals_below_30).  ChASM_ext (external real panel)
+# is the reference for ChASM's false-positive rate and calibration; it has its own protocol /
+# aligner mismatch.
+name: full_v1
+bundle: ../../../work/genmap/hs37d5/marthe_bundle.GRCh37.WHOLE_GENOME   # <- fill in
+sources:
+  sim_female: ../../../work/bench/sources/wg_sim_nonAffectedFemale.npz
+  sim_male: ../../../work/bench/sources/wg_sim_nonAffectedMale.npz
+  sim_down: ../../../work/bench/sources/wg_sim_Down.npz
+  sim_kline: ../../../work/bench/sources/wg_sim_klinefelter.npz
+  sim_turner: ../../../work/bench/sources/wg_sim_Turner.npz
+  sim_xyy: ../../../work/bench/sources/wg_sim_XYY.npz
+  sim_cdc: ../../../work/bench/sources/wg_sim_criduchat.npz
+  adna_female: ../../../work/bench/sources/wg_cth842.npz
+  adna_female2: ../../../work/bench/sources/wg_BC25.npz
+  adna_male: ../../../work/bench/sources/wg_Ajv58_s0.12.npz
+  adna_male2: ../../../work/bench/sources/wg_Labrana_s0.08.npz
+  adna_male3: ../../../work/bench/sources/wg_Bichon_s0.04.npz
+  mod_female: ../../../work/bench/sources/wg_HGDP00868_s0.06.npz
+  mod_male: ../../../work/bench/sources/wg_SS6004475_s0.008.npz
+  mod_male2: ../../../work/bench/sources/wg_SS6004480_s0.008.npz
+  mod_male3: ../../../work/bench/sources/wg_HGDP00545_s0.03.npz
+  kline_22994: ../../../work/bench/sources/wg_22994.npz
+depths: [1000, 2000, 5000, 10000, 20000, 50000, 100000, 300000, 1000000]
+reps: 50
+chunk_reps: 10
+dedup: auto              # every method: 5' position dedup of single-end draws when marthe would
+                         # deduplicate the library; 'none' = no-dedup sensitivity run (other --out)
+methods: [marthe, KaryoRxRy, KaryoRxRy_cal, Ry, Rx, ChASM]
+chasm:
+  modes: [cohort, external]
+  panel_per_sex: 50
+  batch: 5               # test draws per ChASM run (+ the 100 panel draws): <= ~5 % aneuploid
+  max_per_type: 1        # at most one draw of an aneuploid truth per run; draws shuffled, types mixed
+  external_protocol: dsLibrary UDG half 2015
+datasets:
+  - name: sim                       # simKaryo truths
+    protocol: simKaryo
+    y_mismap: empirical             # simulated XX have no Y read: per draw, a Y-mismapping rate
+                                    # resampled from real female shotgun libraries, for EVERY method
+    panel: {XX: sim_female, XY: sim_male}
+    cases:
+      - {source: sim_female}
+      - {source: sim_male}
+      - {source: sim_down}
+      - {source: sim_kline}
+      - {source: sim_turner}
+      - {source: sim_xyy}
+      - {source: sim_cdc}
+  - name: sim_gc                    # same truths, imposed per-replicate GC bias on the GC marthe
+    protocol: simKaryo_gc           # conditions on (covariate-matched: tests model-assumption match)
+    y_mismap: empirical
+    panel: {XX: {source: sim_female, gc: random}, XY: {source: sim_male, gc: random}}
+    cases:
+      - {source: sim_female, gc: random}
+      - {source: sim_male, gc: random}
+      - {source: sim_down, gc: random}
+      - {source: sim_kline, gc: random}
+      - {source: sim_turner, gc: random}
+      - {source: sim_xyy, gc: random}
+      - {source: sim_cdc, gc: random}
+  - name: sim_gc_ext                # GC bias on the GC of the window +-150 bp (not marthe's covariate)
+    protocol: simKaryo_gc_ext
+    y_mismap: empirical
+    panel: {XX: {source: sim_female, gc: random, gc_cov: ext}, XY: {source: sim_male, gc: random, gc_cov: ext}}
+    cases:
+      - {source: sim_female, gc: random, gc_cov: ext}
+      - {source: sim_male, gc: random, gc_cov: ext}
+      - {source: sim_down, gc: random, gc_cov: ext}
+      - {source: sim_kline, gc: random, gc_cov: ext}
+      - {source: sim_turner, gc: random, gc_cov: ext}
+      - {source: sim_xyy, gc: random, gc_cov: ext}
+      - {source: sim_cdc, gc: random, gc_cov: ext}
+  - name: adna_empirical            # real aDNA euploids turned into aneuploids by thinning
+    protocol: adna_SE
+    panel: {XX: [adna_female, adna_female2], XY: [adna_male, adna_male2, adna_male3]}
+    cases:
+      - {source: adna_female}
+      - {source: adna_male}
+      - {source: adna_male, transform: T21}
+      - {source: adna_female, transform: T18}
+      - {source: adna_male, transform: T13}
+      - {source: adna_male, transform: XXY}
+      - {source: adna_male, transform: XYY}
+      - {source: adna_female, transform: X0}
+      - {source: adna_female, transform: XXX}
+      - {source: adna_male, transform: del5p}
+      - {source: kline_22994}
+  - name: modern_empirical          # modern PE euploids (pairs drawn as reads, see README)
+    protocol: modern_PE
+    panel: {XX: mod_female, XY: [mod_male, mod_male2, mod_male3]}
+    cases:
+      - {source: mod_female}
+      - {source: mod_male}
+      - {source: mod_male, transform: T21}
+      - {source: mod_female, transform: T21}
+      - {source: mod_male, transform: XXY}
+      - {source: mod_female, transform: X0}
+      - {source: mod_female, transform: XXX}
+      - {source: mod_male, transform: XYY}
+      - {source: mod_female, transform: del5p}

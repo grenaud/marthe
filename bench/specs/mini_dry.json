@@ -1,0 +1,133 @@
+{
+ "name": "mini_dry",
+ "comment": "Tiny end-to-end dry run on the mini bundle (hs37d5 21,22,X,Y; marthe only sees those chromosomes, the competitors the whole genome). Sources: simKaryo *_0_01.bam subsampled to 6% (~28k reads), see README.",
+ "bundle": "../../../work/e2e/genmap/marthe_bundle.GRCh37.755d1332f1f1",
+ "sources": {
+  "female": "../../../work/bench/sources/mini_nonAffectedFemale.npz",
+  "male": "../../../work/bench/sources/mini_nonAffectedMale.npz",
+  "down": "../../../work/bench/sources/mini_Down.npz",
+  "cdc": "../../../work/bench/sources/mini_criduchat.npz"
+ },
+ "depths": [
+  2000,
+  10000
+ ],
+ "reps": 2,
+ "methods": [
+  "marthe",
+  "KaryoRxRy",
+  "KaryoRxRy_cal",
+  "Ry",
+  "Rx",
+  "ChASM"
+ ],
+ "chasm": {
+  "modes": [
+   "cohort",
+   "external"
+  ],
+  "panel_per_sex": 50,
+  "batch": 5,
+  "max_per_type": 1,
+  "external_protocol": "dsLibrary UDG half 2015"
+ },
+ "datasets": [
+  {
+   "name": "sim",
+   "protocol": "simKaryo",
+   "panel": {
+    "XX": "female",
+    "XY": "male"
+   },
+   "cases": [
+    {
+     "source": "female"
+    },
+    {
+     "source": "male"
+    },
+    {
+     "source": "down"
+    },
+    {
+     "source": "cdc"
+    },
+    {
+     "source": "male",
+     "transform": "T21"
+    },
+    {
+     "source": "male",
+     "transform": "XXY"
+    },
+    {
+     "source": "female",
+     "transform": "X0"
+    },
+    {
+     "source": "female",
+     "transform": "XXX"
+    },
+    {
+     "source": "male",
+     "transform": "XYY"
+    },
+    {
+     "source": "female",
+     "transform": "T18"
+    },
+    {
+     "source": "male",
+     "transform": "del5p"
+    }
+   ],
+   "y_mismap": "empirical"
+  },
+  {
+   "name": "sim_gc",
+   "protocol": "simKaryo_gc",
+   "panel": {
+    "XX": {
+     "source": "female",
+     "gc": "random"
+    },
+    "XY": {
+     "source": "male",
+     "gc": "random"
+    }
+   },
+   "cases": [
+    {
+     "source": "female",
+     "gc": "random"
+    },
+    {
+     "source": "male",
+     "gc": "random"
+    },
+    {
+     "source": "male",
+     "transform": "T21",
+     "gc": "random"
+    },
+    {
+     "source": "female",
+     "transform": "X0",
+     "gc": "random"
+    },
+    {
+     "source": "female",
+     "gc": "random",
+     "gc_cov": "ext"
+    },
+    {
+     "source": "male",
+     "transform": "T21",
+     "gc": "random",
+     "gc_cov": "ext"
+    }
+   ],
+   "y_mismap": "empirical"
+  }
+ ]
+}

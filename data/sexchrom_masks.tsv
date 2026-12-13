@@ -1,0 +1,23 @@
+#build	chrom	start	end	label	source	note
+#coordinates: canonical chromosome names, 0-based half-open
+GRCh37	X	0	2699520	PAR1	Ensembl/UCSC (X:1-2699520)	verified: X/Y shared 24-mers stop sharply at 2699520 (vs hg38 Y)
+GRCh37	X	154931043	155270560	PAR2	Ensembl/UCSC (X:154931044-155270560)	verified: shared 24-mers start sharply at 154931043
+GRCh37	Y	0	2649520	PAR1	Ensembl/UCSC (Y:10001-2649520), extended to 0 to include telomere N cap	hs37d5 chrY is N-masked over 0-2649520
+GRCh37	Y	59034049	59373566	PAR2	Ensembl/UCSC (Y:59034050-59373566)	hs37d5 chrY is N-masked from 59034049 to the end (GIAB lists 59034050 = off by one)
+GRCh37	X	88193855	93193855	XTR	GIAB genome-stratifications v3.1 XY GRCh37_chrX_XTR	wider than empirical X/Y homology (88.46-92.38 Mb) -> conservative
+GRCh37	Y	2918085	6103152	XTR	GIAB genome-stratifications v3.1 XY GRCh37_chrY_XTR (block 1)	matches empirical X/Y homology 2.92-6.62 Mb
+GRCh37	Y	6400947	6616754	XTR	GIAB genome-stratifications v3.1 XY GRCh37_chrY_XTR (block 2)	
+GRCh38	X	0	2781479	PAR1	Ensembl/UCSC (chrX:10001-2781479), extended to 0	verified: X/Y 100% identical 5 kb samples, sharp end at 2781479
+GRCh38	X	155701382	156040895	PAR2	Ensembl/UCSC (chrX:155701383-156030895), extended to chromosome end (telomere N cap)	verified: sharp start at 155701383
+GRCh38	Y	0	2781479	PAR1	Ensembl/UCSC (chrY:10001-2781479), extended to 0	sharp end at 2781479
+GRCh38	Y	56887902	57227415	PAR2	Ensembl/UCSC (chrY:56887903-57217415), extended to chromosome end	sharp start at 56887902; unmasked in hg38_noalt.fa, N-masked in the analysis set
+GRCh38	X	88369343	93130000	XTR	GIAB genome-stratifications v3.1 XY GRCh38_chrX_XTR (88369343-93042942) widened at the end to 93130000	empirical X/Y homology (24-mers) extends to ~93.12 Mb, i.e. 80 kb past GIAB end; start from GIAB (empirical 89.2 Mb)
+GRCh38	Y	3050044	6235111	XTR	GIAB genome-stratifications v3.1 XY GRCh38_chrY_XTR (block 1)	matches empirical 3.05-6.75 Mb
+GRCh38	Y	6532906	6748713	XTR	GIAB genome-stratifications v3.1 XY GRCh38_chrY_XTR (block 2)	
+CHM13	X	0	2394410	PAR1	T2T-CHM13v2.0 PAR (Rhie et al. 2023, Nature 621:344; UCSC hs1 / GIAB CHM13v2.0_chrX_PAR)	verified: sharp end of X/Y shared 24-mers at 2394410
+CHM13	X	153925834	154259566	PAR2	Rhie et al. 2023; GIAB CHM13v2.0_chrX_PAR	verified: sharp start
+CHM13	Y	0	2458320	PAR1	Rhie et al. 2023; GIAB CHM13v2.0_chrY_PAR	Y PAR1 is 63.9 kb longer than X PAR1 in T2T (Y-specific insertion); verified sharp end 2458320
+CHM13	Y	62122809	62460029	PAR2	Rhie et al. 2023; GIAB CHM13v2.0_chrY_PAR	verified: sharp start; T2T Y PARs are NOT hard-masked (identical copies exist on X)
+CHM13	X	87642550	91570785	XTR	GIAB genome-stratifications v3.1 XY CHM13v2.0_chrX_XTR	matches empirical homology 87.65-91.57 Mb
+CHM13	Y	2727072	5914561	XTR	GIAB genome-stratifications v3.1 XY CHM13v2.0_chrY_XTR (block 1)	matches empirical 2.73-6.40 Mb
+CHM13	Y	6200973	6400875	XTR	GIAB genome-stratifications v3.1 XY CHM13v2.0_chrY_XTR (block 2)	

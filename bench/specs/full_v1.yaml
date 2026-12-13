@@ -1,0 +1,134 @@
+# Full benchmark v1: marthe (+ marthe_nobl) vs ChASM (cohort + external panel), KaryoRxRy,
+# KaryoRxRy_cal, Ry, Rx on the whole-genome hs37d5 bundle.  Built from specs/full_example.yaml.
+#
+# Sources: work/bench/sources/build_sources.sh (make_source.py; simKaryo *_1.bam subsampled with
+# --subsample-method random, i.e. a seeded BLAKE2b hash of the read name, because simKaryo read
+# names begin with the contig and position; real libraries of work/runs/wg1/emp.fof with
+# samtools view -s).  NEVER the simKaryo _0_01.._0_09 files (hash-subsampled, skewed).
+#
+# Baseline (marthe's per-bin baseline correction learned on real euploid libraries):
+#   * simulated datasets: none (--no-baseline): the real-data baseline expects real-reference
+#     artefacts the simulations do not have;
+#   * empirical datasets: per test source, the leave-one-out baseline learned WITHOUT that
+#     library (work/runs/acen/loo/bl/<library>.baseline.npz; 22994 = XXY was never a training
+#     library, its file equals ALL);  '*': none so that no source silently gets the bundle's
+#     sidecar (which was learned on every library, test libraries included);
+#   * method marthe_nobl = marthe with --no-baseline on every dataset (on the simulated
+#     datasets it is identical to marthe and is not recomputed).
+# Panel sources (ChASM, KaryoRxRy_cal) are never seen by marthe, so they need no baseline.
+#
+# Datasets are listed in order of importance (run_all.sh runs them in this order with
+# --datasets); sim_gc (covariate-matched GC bias) is the lowest priority.
+name: full_v1
+bundle: ../../../work/bundles/hs37d5_E1
+sources:
+  sim_female: ../../../work/bench/sources/wg_sim_nonAffectedFemale.npz
+  sim_male: ../../../work/bench/sources/wg_sim_nonAffectedMale.npz
+  sim_down: ../../../work/bench/sources/wg_sim_Down.npz
+  sim_kline: ../../../work/bench/sources/wg_sim_klinefelter.npz
+  sim_turner: ../../../work/bench/sources/wg_sim_Turner.npz
+  sim_xyy: ../../../work/bench/sources/wg_sim_XYY.npz
+  sim_cdc: ../../../work/bench/sources/wg_sim_criduchat.npz
+  adna_female: ../../../work/bench/sources/wg_cth842.npz
+  adna_female2: ../../../work/bench/sources/wg_BC25.npz
+  adna_male: ../../../work/bench/sources/wg_Ajv58_s0.22.npz
+  adna_male2: ../../../work/bench/sources/wg_Labrana_s0.08.npz
+  adna_male3: ../../../work/bench/sources/wg_Bichon_s0.04.npz
+  kline_22994: ../../../work/bench/sources/wg_22994.npz
+  mod_female: ../../../work/bench/sources/wg_HGDP00868_s0.07.npz
+  mod_male: ../../../work/bench/sources/wg_SS6004475_s0.012.npz
+  mod_male2: ../../../work/bench/sources/wg_HGDP01224_s0.3.npz
+  mod_male3: ../../../work/bench/sources/wg_HGDP00545_s0.03.npz
+depths: [1000, 3000, 10000, 30000, 100000, 300000, 1000000]
+# Scale (re-timed 2026-12-11 on the frozen model with the aberrant-bin/region screen: a marthe
+# call costs ~48 s on simKaryo draws and ~84 s on cth842 draws, averaged over the 7 depths;
+# about 2x the pre-screen model).  20 reps of the 4 main datasets would take ~21 h on 6
+# threads, so: sim_gc is not run (run_full_v1.sh DATASETS) and reps = 12 (~13 h).  chunk_reps 4
+# lets the run grow to 16 / 20 reps later (run_full_v1.sh 20: only the missing chunks).
+reps: 12
+chunk_reps: 4
+dedup: auto
+methods: [marthe, marthe_nobl, KaryoRxRy, KaryoRxRy_cal, Ry, Rx, ChASM]
+chasm:
+  modes: [cohort, external]
+  panel_per_sex: 50
+  batch: 5
+  max_per_type: 1
+  external_protocol: dsLibrary UDG half 2015
+datasets:
+  - name: adna_empirical            # real aDNA euploids turned into aneuploids by thinning
+    protocol: adna_SE
+    baseline:
+      adna_female: ../../../work/runs/acen/loo/bl/cth842.baseline.npz
+      adna_male: ../../../work/runs/acen/loo/bl/Ajv58.baseline.npz
+      kline_22994: ../../../work/runs/acen/loo/bl/22994.baseline.npz
+      "*": none
+    panel: {XX: [adna_female, adna_female2], XY: [adna_male, adna_male2, adna_male3]}
+    cases:
+      - {source: adna_female}
+      - {source: adna_male}
+      - {source: adna_male, transform: T21}
+      - {source: adna_female, transform: T18}
+      - {source: adna_male, transform: T13}
+      - {source: adna_male, transform: XXY}
+      - {source: adna_male, transform: XYY}
+      - {source: adna_female, transform: X0}
+      - {source: adna_female, transform: XXX}
+      - {source: adna_male, transform: del5p}
+      - {source: kline_22994}           # positive control: real Klinefelter (XXY), 0.05x
+  - name: sim                       # simKaryo truths
+    protocol: simKaryo
+    baseline: none
+    y_mismap: empirical
+    panel: {XX: sim_female, XY: sim_male}
+    cases:
+      - {source: sim_female}
+      - {source: sim_male}
+      - {source: sim_down}
+      - {source: sim_kline}
+      - {source: sim_turner}
+      - {source: sim_xyy}
+      - {source: sim_cdc}
+  - name: sim_gc_ext                # GC bias on the GC of the window +-150 bp (not marthe's covariate)
+    protocol: simKaryo_gc_ext
+    baseline: none
+    y_mismap: empirical
+    panel: {XX: {source: sim_female, gc: random, gc_cov: ext}, XY: {source: sim_male, gc: random, gc_cov: ext}}
+    cases:
+      - {source: sim_female, gc: random, gc_cov: ext}
+      - {source: sim_male, gc: random, gc_cov: ext}
+      - {source: sim_down, gc: random, gc_cov: ext}
+      - {source: sim_kline, gc: random, gc_cov: ext}
+      - {source: sim_turner, gc: random, gc_cov: ext}
+      - {source: sim_xyy, gc: random, gc_cov: ext}
+      - {source: sim_cdc, gc: random, gc_cov: ext}
+  - name: modern_empirical          # modern PE euploids (reads drawn singly, see README)
+    protocol: modern_PE
+    baseline:
+      mod_female: ../../../work/runs/acen/loo/bl/HGDP00868.baseline.npz
+      mod_male: ../../../work/runs/acen/loo/bl/SS6004475.baseline.npz
+      "*": none
+    panel: {XX: mod_female, XY: [mod_male, mod_male2, mod_male3]}
+    cases:
+      - {source: mod_female}
+      - {source: mod_male}
+      - {source: mod_male, transform: T21}
+      - {source: mod_female, transform: T21}
+      - {source: mod_male, transform: XXY}
+      - {source: mod_female, transform: X0}
+      - {source: mod_female, transform: XXX}
+      - {source: mod_male, transform: XYY}
+      - {source: mod_female, transform: del5p}
+  - name: sim_gc                    # covariate-matched imposed GC bias (lowest priority)
+    protocol: simKaryo_gc
+    baseline: none
+    y_mismap: empirical
+    panel: {XX: {source: sim_female, gc: random}, XY: {source: sim_male, gc: random}}
+    cases:
+      - {source: sim_female, gc: random}
+      - {source: sim_male, gc: random}
+      - {source: sim_down, gc: random}
+      - {source: sim_kline, gc: random}
+      - {source: sim_turner, gc: random}
+      - {source: sim_xyy, gc: random}
+      - {source: sim_cdc, gc: random}

@@ -1,0 +1,396 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,booktabs,enumitem,hyperref}
+\usepackage[T1]{fontenc}
+\setlist{itemsep=2pt,topsep=4pt}
+\newcommand{\dk}{d_k}
+\title{Karyotype inference at ultra-low coverage:\\ model specification}
+\author{}
+\date{December 6, 2026}
+\begin{document}
+\maketitle
+
+\section{Purpose and scope}
+
+The model returns the posterior probability of each karyotype for one shotgun
+library, from fragment counts alone, with no reference panel and no fitted GC
+curve. GC and fragment-length bias are removed by conditioning: within a group
+of fragments that share GC content and length, the unknown bias multiplies
+every chromosome equally and cancels.
+
+It replaces three parts of \texttt{parseCov.py}:
+\begin{itemize}
+\item the Poisson on per-site depth, which counts each base of a read as an
+      independent observation;
+\item the loess fit of depth against window GC;
+\item the absolute mismapping floor (\texttt{mismappingrate} as a depth).
+\end{itemize}
+The configuration file, the list of conditions and the prior handling stay as
+they are. Capture data are out of scope.
+
+\section{Data and notation}
+
+The unit of observation is the fragment, counted once. A fragment is a merged
+read pair or a single read that passes the existing filters (mapping quality,
+minimum length, duplicates removed).
+
+\begin{center}
+\begin{tabular}{@{}lp{0.78\textwidth}@{}}
+\toprule
+Symbol & Meaning \\
+\midrule
+$i=1,\dots,N$ & Fragments kept after filtering \\
+$r \in \mathcal{R}$ & Region. The genome is partitioned into disjoint regions so
+  that every condition in the config affects a union of regions: each autosome,
+  X, Y, plus the segments named by deletion and duplication conditions \\
+$g$ & GC bin of the fragment, computed on the reference sequence over its
+  aligned span \\
+$\ell$ & Length class of the fragment \\
+$s=(g,\ell)$ & Stratum \\
+$n_{r,s}$ & Number of fragments in region $r$ and stratum $s$ \\
+$N_s=\sum_r n_{r,s}$ & Stratum total \\
+$n_r=\sum_s n_{r,s}$ & Region total \\
+$k$ & Karyotype (condition) \\
+$\dk(r)$ & Dosage of region $r$ under $k$: copies divided by 2, so
+  $0,\ 0.5,\ 1,\ 1.5$ or $2$ \\
+$M_{r,s}$ & Number of mappable fragment positions in region $r$ that fall in
+  stratum $s$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Conventions:
+\begin{itemize}
+\item A fragment is assigned to the region that contains its leftmost reference
+      coordinate. $M_{r,s}$ uses the same rule.
+\item GC comes from the reference, not from the read, so deamination does not
+      shift fragments between bins.
+\item The pseudoautosomal regions and the X-transposed region are masked in both
+      the counts and $M_{r,s}$.
+\end{itemize}
+
+Starting values for the strata: GC in 2\% steps from 20\% to 70\%, with
+everything below 20\% pooled and everything above 70\% pooled; length classes
+30--39, 40--49, 50--69, 70--99 and $\geq 100$ bp.
+
+\section{Precomputed reference table}
+
+$M_{r,s}$ is computed once per reference build and mapping pipeline and never
+depends on the sample. For region $r$, GC bin $g$ and length class $\ell$ with
+representative length $L_\ell$,
+\begin{equation}
+\begin{split}
+M_{r,(g,\ell)} = \#\bigl\{\, p \in r \;:\;& \text{a fragment of length } L_\ell
+\text{ starting at } p \text{ maps uniquely,}\\
+& \text{and } \mathrm{GC}(p,\,p+L_\ell-1) \in g \,\bigr\}.
+\end{split}
+\end{equation}
+\begin{itemize}
+\item Unique mapping is taken from a mappability track built at length
+      $L_\ell$, or by simulating fragments of that length with ancient-like
+      damage and passing them through the same aligner and filters.
+\item Mappability changes fastest below 60 bp. Exact per-length tables
+      $M_{r,(g,L)}$ for $L=30,\dots,60$, combined into the length classes with
+      the sample's own length histogram $h(L)$ as weights,
+      $M_{r,(g,\ell)}=\sum_{L\in\ell} h(L)\,M_{r,(g,L)} / \sum_{L\in\ell} h(L)$,
+      are preferable to one representative length per class.
+\item Positions overlapping N, the masked regions, or outside every region are
+      excluded.
+\item A stratum with $\sum_r M_{r,s}=0$ is dropped, together with any fragments
+      assigned to it.
+\end{itemize}
+
+\section{Core likelihood}
+
+The sampling model assumes that the probability of observing a fragment from
+position $p$ is proportional to the dosage of its region times a bias that
+depends only on the fragment's GC and length:
+\begin{equation}
+P(\text{fragment at } p \mid k) \;\propto\;
+\dk\bigl(r(p)\bigr)\; w(g,\ell)\; \mathbb{1}[\,p \text{ mappable}\,].
+\end{equation}
+The bias $w$ is unknown and differs between libraries. Conditioning on the
+stratum removes it, because $w(g,\ell)$ is the same factor in the numerator and
+in every term of the denominator:
+\begin{equation}
+\pi_k(r \mid s) = \frac{\dk(r)\, M_{r,s}}{\sum_{r'} \dk(r')\, M_{r',s}}.
+\label{eq:pi}
+\end{equation}
+The stratified log likelihood is a sum over fragments:
+\begin{equation}
+\log L_{\mathrm{strat}}(k) = \sum_{s} \sum_{r} n_{r,s}\, \log \pi_k(r \mid s).
+\label{eq:strat}
+\end{equation}
+
+Consequences:
+\begin{itemize}
+\item No parameter is estimated for GC or length, so sparse data cannot
+      destabilize the correction.
+\item With $N=0$ the sum is empty and the likelihood is 1 for every karyotype.
+\item The log likelihood ratio between two karyotypes is linear in the number of
+      fragments.
+\item The stratum totals $N_s$ are conditioned on and not modeled. Without
+      knowing $w$ they carry almost no information about $k$.
+\end{itemize}
+The assumption is that bias depends on GC and length only. Whatever else varies
+between regions is absorbed by the overdispersion term of
+Section~\ref{sec:nuisance}.
+
+\section{Mismapping, contamination and overdispersion}
+\label{sec:nuisance}
+
+Three nuisance parameters complete the model: a mismapping fraction
+$\varepsilon$, a contamination fraction $c$ and a concentration $\tau$ that caps
+confidence at high coverage. All three are integrated out on small grids.
+
+\subsection{Contamination}
+
+A contaminant of karyotype $k'$ (unaffected female or unaffected male) at
+fraction $c$ changes the dosage to a mixture:
+\begin{equation}
+d_{k,c,k'}(r) = (1-c)\, \dk(r) + c\, d_{k'}(r).
+\end{equation}
+This dosage replaces $\dk(r)$ in Eq.~\eqref{eq:pi}, giving
+$\pi_{k,c,k'}(r\mid s)$. A male and female mixture does not reproduce XXY
+dosage: an XX sample with male contamination $c$ has X dosage $1-c/2$ and Y
+dosage $c/2$, whereas XXY has $1$ and $0.5$.
+
+\subsection{Mismapping}
+
+A fraction $\varepsilon$ of fragments lands independently of dosage, in
+proportion to mappable positions:
+\begin{equation}
+\tilde{\pi}(r \mid s) = (1-\varepsilon)\, \pi_{k,c,k'}(r \mid s)
+ + \varepsilon\, \frac{M_{r,s}}{\sum_{r'} M_{r',s}}.
+\end{equation}
+Because $\varepsilon$ is a fraction, the expected number of stray fragments
+scales with depth. A region with dosage 0, such as Y in a female, has a small
+positive probability, so a single stray fragment cannot exclude a karyotype.
+
+\subsection{Overdispersion}
+
+Residual bias is a property of regions and is shared across strata, so it is
+modeled on region totals. Given the stratum totals, the expected share of
+region $r$ is
+\begin{equation}
+\bar{p}(r) = \frac{1}{N} \sum_{s} N_s\, \tilde{\pi}(r \mid s).
+\end{equation}
+The region totals follow a Dirichlet-multinomial with concentration $\tau$
+around these shares. With $\theta = (\varepsilon, \tau, c, k')$,
+\begin{equation}
+\log L(k, \theta) = \ln\Gamma(\tau) - \ln\Gamma(N+\tau)
+ + \sum_{r} \Bigl[ \ln\Gamma\bigl(n_r + \tau\,\bar{p}(r)\bigr)
+ - \ln\Gamma\bigl(\tau\,\bar{p}(r)\bigr) \Bigr].
+\label{eq:dm}
+\end{equation}
+The multinomial coefficient is omitted because it is the same for every
+karyotype. In the limit,
+\begin{equation}
+\lim_{\tau\to\infty} \log L(k, \theta) = \sum_{r} n_r \log \bar{p}(r),
+\end{equation}
+and the variance of a region total shows how $\tau$ acts:
+\begin{equation}
+\mathrm{Var}(n_r) = N\, \bar{p}(r)\,\bigl(1-\bar{p}(r)\bigr)\,
+\frac{N+\tau}{1+\tau}.
+\end{equation}
+\begin{itemize}
+\item When $N \ll \tau$ the factor is close to 1 and the model is the
+      multinomial. This is the ultra-low coverage regime.
+\item When $N \gg \tau$ the relative error of a region share stops shrinking,
+      so evidence saturates instead of growing without bound.
+\item The 22 autosomes enter the same likelihood, so their scatter around the
+      expected shares informs $\tau$ within the sample. At low $N$ they cannot,
+      and the prior on $\tau$ decides.
+\item Collapsing strata into region totals is slightly conservative: the true
+      variance of a sum of independent multinomials is at most that of one
+      multinomial with the averaged shares.
+\end{itemize}
+A region with $\bar{p}(r)=0$ and $n_r=0$ is skipped. The stratified likelihood
+of Eq.~\eqref{eq:strat} is kept as a reference implementation for tests.
+
+\subsection{Grids and priors for the nuisance parameters}
+
+\begin{center}
+\begin{tabular}{@{}lp{0.36\textwidth}p{0.42\textwidth}@{}}
+\toprule
+Parameter & Grid & Prior \\
+\midrule
+$\varepsilon$ & $10^{-4}$, $3{\times}10^{-4}$, $10^{-3}$, $3{\times}10^{-3}$, $10^{-2}$
+  & Equal weight per grid point \\
+$\tau$ & $10^{4}$, $3{\times}10^{4}$, $10^{5}$, $3{\times}10^{5}$, $10^{6}$, $\infty$
+  & Equal weight per grid point until an empirical distribution is fitted on
+    euploid shotgun libraries \\
+$c$ & 0, 0.02, 0.05, 0.1, 0.2, 0.3, 0.5
+  & $0.8$ on $c=0$; the remaining $0.2$ spread equally over the other values,
+    each split equally between a female and a male contaminant \\
+\bottomrule
+\end{tabular}
+\end{center}
+If an external contamination estimate exists, $c$ is fixed to it.
+
+\subsection{Aberrant units: the artefact mixture and its hard-assignment limit}
+
+A few bins or regions may carry coverage that no karyotype produces (reference-assembly
+differences, centromere models, collapsed duplications, library artefacts). Each autosomal
+unit $U$ (a bin relative to its own segment, or a region relative to the genome) is either
+\emph{clean}, with the likelihood above, or an \emph{artefact}, with prior probability $\pi$.
+Let $x_U$ be the unit's observed log ratio (to its segment's level for a bin; to the euploid
+intercept for a region) and $E_U$ the set of log ratios the karyotype set can explain:
+$E_U=\{0\}$ for a bin (every karyotype has constant dosage along a segment) and
+$E_U=\bigcup_{k,c}\{\log(((1-c)d_{kr}+c\,d_{\mathrm{ref},r})/d_{\mathrm{ref},r}) + a_{kc}\}$
+for a region, where a condition counts only if at least half of the expected counts of the
+regions it changes fit it at one common $c$. The artefact density $g_U$ of $x_U$ is broad and
+vanishes on $E_U$ widened by a margin: a point $e\in E_U$ with predicted count $m$ covers the
+counts $n$ with $|2(\sqrt{n+3/8}-\sqrt{m+3/8})|/\sqrt{m+3/8}\le Z\,(\phi/(m+3/8)+\sigma^2)^{1/2}$
+(variance-stabilised, judged at the hypothesis's own level $m$, not at the euploid count) or
+$|x_U-e|\le\Delta$; $\phi,\sigma$ are robust scales with 50\% breakdown. Then
+\begin{itemize}
+\item a unit with $x_U$ outside the margin has negligible clean likelihood under every
+      hypothesis; it contributes the factor $\pi\,g_U(x_U)$ to every karyotype's marginal
+      likelihood, which cancels in all posteriors and Bayes factors. Removing the unit from the
+      data of every karyotype computes exactly this;
+\item a unit inside the margin has $g_U=0$: it is clean under every hypothesis and enters as
+      before. A trisomic chromosome (ratio 1.5) lies in $E_U$ and can never be absorbed as an
+      artefact under the null, so, unlike a heavy-tailed or spike-and-slab unit model whose
+      artefact component also covers explainable values, the evidence of a genuine event is not
+      capped.
+\end{itemize}
+The implementation takes the hard-assignment limit: units outside the margin of $E_U$
+($Z=5$, $\Delta=0.10$ for regions; for bins both $Z$ and $\Delta=0.40$ must be exceeded) are
+dropped for all karyotypes, and the
+model above runs on the kept bins with stratum totals recomputed on them. A segment half of
+whose expected counts lie in flagged bins has no reliable level and is dropped whole. The
+decision does not depend on the hypothesis, so all karyotypes are compared on identical data.
+The limit is a good approximation far from the edges of $E_U$ only: at depth the margin is
+$\Delta\gg Z s_U$ and $E_U$ has gaps (the mixture grid stops at $c=0.5$), so the evidence of
+a co-occurring event is not monotone in the size of an artefact near an edge (a kept artefact
+just inside the euploid band inflates $\sigma_c$; a slightly larger one in a gap is dropped).
+Artefacts that coincide with an explainable dosage (for example a whole arm at $\times 0.7$, a
+40\% mosaic arm loss) are not identifiable from counts and are kept; when two or more of them
+need different conditions the sample is flagged.
+
+\section{Priors and posterior}
+
+The posterior of karyotype $k$ sums the likelihood over the nuisance grids and
+multiplies by the prevalence prior from the config:
+\begin{equation}
+P(k \mid \text{data}) =
+\frac{P(k) \sum_{\theta} p(\theta)\, L(k, \theta)}
+     {\sum_{k'} P(k') \sum_{\theta} p(\theta)\, L(k', \theta)}.
+\end{equation}
+Priors on karyotypes are built as in the current code: autosomal conditions are
+split into a male and a female version, and the unaffected male and female
+priors are $0.5$ minus the conditions of that sex. All sums are computed in log
+space with log-sum-exp.
+
+Computation, per library:
+\begin{enumerate}
+\item Filter fragments and assign each to a region, a GC bin and a length
+      class. Build $n_{r,s}$, $N_s$ and $n_r$.
+\item For each karyotype and each grid value of $(\varepsilon, c, k')$, compute
+      $\tilde{\pi}(r\mid s)$ per stratum, then $\bar{p}(r)$.
+\item For each $\tau$, evaluate Eq.~\eqref{eq:dm} on the region totals.
+\item Add the log priors of the nuisance values and combine with log-sum-exp to
+      get the marginal log likelihood of the karyotype.
+\item Add $\log P(k)$ and normalize across karyotypes.
+\end{enumerate}
+
+Output per library:
+\begin{itemize}
+\item posterior and prior of every karyotype;
+\item log Bayes factor of each karyotype against the best unaffected karyotype,
+      which does not depend on the prevalence priors;
+\item $N$, and observed against expected fragments per region under the most
+      probable karyotype;
+\item posterior means of $\varepsilon$, $\tau$ and $c$.
+\end{itemize}
+The cost is $|\mathcal{K}| \times |\text{grid}| \times |\mathcal{S}| \times
+|\mathcal{R}|$, a few million operations.
+
+\section{Required properties and tests}
+
+An implementation is correct only if all of the following hold.
+
+\begin{center}
+\begin{tabular}{@{}p{0.47\textwidth}p{0.47\textwidth}@{}}
+\toprule
+Test & Expected result \\
+\midrule
+Zero fragments & Posterior equals the prior exactly, for every karyotype \\
+Downsampling one library, with $\tau=\infty$ and $\varepsilon$, $c$ fixed &
+  Log likelihood ratio between any two karyotypes is a straight line through
+  the origin as a function of $N$ \\
+Same fragment counts, longer fragments & Result changes only through the
+  strata, never in proportion to read length \\
+Simulated GC and length bias of any shape, for example a unimodal curve with a
+  five-fold range & Posteriors match the unbiased simulation within sampling
+  noise \\
+Stray Y fragments in an XX sample at rate $\varepsilon$ & Sex call stays
+  female \\
+XX and XY mixture at 20\% & Not called XXY once $N$ is large enough to separate
+  them \\
+Calibration on simulations & Among calls with posterior near $p$, a fraction
+  near $p$ is correct \\
+Stratified reference against the collapsed form at $\tau=\infty$ & Same ranking
+  of karyotypes; the stratified log likelihood ratio is equal or slightly
+  larger \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+An ideal multinomial with the config priors and 0.2\% mismapping sets the floor
+on the number of fragments. No model can do better with these priors.
+
+\begin{center}
+\begin{tabular}{@{}lr@{}}
+\toprule
+Karyotype & Fragments for a posterior above 0.9 in about 90\% of replicates \\
+\midrule
+XXY & about 2{,}000 \\
+X, XXX & about 5{,}000 \\
+Trisomy 13, trisomy 18 & about 10{,}000 \\
+XYY, trisomy 21 & about 20{,}000 \\
+\bottomrule
+\end{tabular}
+\end{center}
+These figures use chromosome sizes approximated by N-free 1~Mb windows of
+hs37d5 (16~Mb of Y) and no overdispersion, so real libraries need more.
+
+\section{Benchmark against ChASM and open choices}
+
+ChASM recommends at least 60{,}000 mapped reads, about $0.001\times$ at a 45~bp
+mean read length, for 95\% accuracy on sex chromosome aneuploidies
+(Rohrlach et al., \url{https://pmc.ncbi.nlm.nih.gov/articles/PMC13198388/};
+main text only, the supplement was not read). The floor above is 3 to 30 times
+lower, which is the room available. Part of that gap reflects real library
+variation and will not be recovered.
+
+Comparison protocol:
+\begin{itemize}
+\item Downsample the same shotgun libraries through both methods, from 100{,}000
+      fragments down to 500, with at least 50 replicates per depth.
+\item Include libraries with known XXY and trisomy 21, euploid males and
+      females, and gargammel simulations with an imposed GC and length bias.
+\item Report, per depth: accuracy of the most probable karyotype, the fraction
+      of calls above a 0.9 posterior, the false positive rate on euploid
+      samples, and calibration.
+\item ChASM needs a reference panel of at least 23 samples made with one
+      method. Record which panel was used, and repeat with a panel from a
+      different protocol to measure sensitivity to panel mismatch.
+\end{itemize}
+
+Open choices, to be settled on data:
+\begin{itemize}
+\item Width of the GC bins and the length classes. Finer strata remove more
+      bias but leave more strata with too few mappable positions.
+\item The prior on $\tau$. It should be the empirical distribution of $\tau$
+      fitted on a set of euploid shotgun libraries.
+\item Whether the pseudoautosomal and X-transposed regions are masked or given
+      their own regions with correct dosage.
+\item Mosaic and partial aneuploidy, which would need dosage as a continuous
+      parameter.
+\item Lowering the minimum fragment length below 35~bp once per-length
+      mappability tables exist, to keep more fragments.
+\end{itemize}
+
+\end{document}
