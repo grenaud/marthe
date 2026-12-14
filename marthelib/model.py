@@ -1549,6 +1549,8 @@ class InferenceResult:
     screen: object = None             # screen.ScreenResult of the aberrant-bin/region screen
                                       # (set by marthe.infer_counts; None: screen off)
     evidence: dict = None             # evidence split (infer(..., evidence=...)); None: off
+    elbf_state: dict = None           # ingredients of the expected log BF against each
+                                      # unaffected karyotype (euploid_elbf_state; None: N = 0)
 
 
 def _default_unaffected(D, partner_D) -> np.ndarray:
@@ -1711,6 +1713,125 @@ def _region_diagnostics(P: np.ndarray, ref: np.ndarray, k_map: int, rd: "_Region
     ao = 1.0 / (f / (m + 0.5) + var0)
     z = (xo - (ao * xo).sum() / ao.sum()) * np.sqrt(ao)
     return elbf, z
+
+
+# ----------------------------------------------------------------------------------------------
+# Expected log BF against a euploid karyotype as a function of N (rule-out of common
+# aneuploidies for euploid calls; output only: nothing here changes the inference)
+# ----------------------------------------------------------------------------------------------
+
+N_NEEDED_MAX = 1e12       # n_needed_vs_euploid: searched up to this many fragments (beyond: inf)
+_N_GRID_PER_DECADE = 40   # n_needed_vs_euploid: log-spaced scan before the integer bisection
+
+
+def euploid_elbf_state(terms, ll, G: Grids, mix_lp, stray_k, is_unaff, k_map, P, tau_map,
+                       N, sigma, rd: Optional["_RegionDispersion"]) -> dict:
+    """Compact ingredients of the expected log BF of every karyotype k against each unaffected
+    (euploid) karyotype e, if k were true, at N fragments, with the nuisance values fixed at e's
+    own MAP values (mixture, eps, epsY, tau; with region dispersion also sigma_c = its
+    posterior mean and the baseline omega_r^2), exactly as InferenceResult.expected_log_bf is
+    computed for the call against its reference (_expected_log_bf, _region_diagnostics).  For
+    the call itself (e = k_map) the shares P and tau of the call's MAP grid point are reused;
+    for another unaffected karyotype its own MAP grid point (as if it were the call; its own
+    per-karyotype epsY weights ``stray_k`` (E, K) when given).
+
+    Returns dict(mode 'bins' | 'regions', N, sigma, omega2 (R,) or None,
+    euploids={e: dict(tau, kl (K,))} (bins: KL(p_k || p_e) of the bin shares) or
+    {e: dict(tau, pr (K, R))} (regions: the region shares p_k Rm^T)); small (K x R floats per
+    euploid), so that the results of many samples can be kept."""
+    region = rd is not None and rd.lmarg is not None
+    K = P.shape[0]
+    eus = {}
+    for e in np.flatnonzero(np.asarray(is_unaff, dtype=bool)):
+        e = int(e)
+        if e == k_map:
+            Pe, tau_e = P, float(tau_map)
+        else:
+            slp = None if stray_k is None else stray_k[:, e]
+            j, s, t = _map_index(ll[..., e], G, mix_lp[:, e], slp)
+            Pe, tau_e = _shares_at_grid(terms, j, s)[:K], float(G.tau[t])
+        if region:
+            eus[e] = dict(tau=tau_e, pr=Pe @ rd.Rm.T)
+        else:
+            Q = Pe[e]
+            with np.errstate(divide="ignore", invalid="ignore"):
+                kl = np.where(Pe > 0, Pe * (np.log(Pe) - np.log(Q)), 0.0)
+            eus[e] = dict(tau=tau_e, kl=kl.sum(axis=1))
+    return dict(mode="regions" if region else "bins", N=float(N), sigma=float(sigma),
+                omega2=(np.asarray(rd.omega2, dtype=float).copy() if region else None),
+                euploids=eus)
+
+
+def elbf_vs_euploid(state: dict, e: int, ks=None, N=None) -> np.ndarray:
+    """Expected log BF (natural log) of karyotypes ``ks`` (default: all) against the unaffected
+    karyotype ``e`` if k were true, at ``N`` fragments (default: the sample's; a scalar or a
+    1-D array of n values), the nuisance values fixed at e's MAP values (euploid_elbf_state).
+    The formulas of _expected_log_bf (N_eff(N, tau) KL) and _region_diagnostics (Gaussian on
+    the region totals with variance f_tau / (mu + 1/2) + sigma_c^2 + omega_r^2).  Returns
+    (len(ks),) for a scalar N, else (n, len(ks))."""
+    eu = state["euploids"][int(e)]
+    scalar = N is None or np.ndim(N) == 0
+    Ns = np.atleast_1d(np.asarray(state["N"] if N is None else N, dtype=float))
+    tau = eu["tau"]
+    if state["mode"] == "bins":
+        kl = eu["kl"] if ks is None else eu["kl"][np.asarray(ks, dtype=int)]
+        neff = np.array([_n_eff(float(n), tau) for n in Ns])
+        out = neff[:, None] * kl[None, :]
+    else:
+        pr = eu["pr"] if ks is None else eu["pr"][np.asarray(ks, dtype=int)]     # (k, R)
+        pe = eu["pr"][int(e)]                                                       # (R,)
+        var0 = state["sigma"] * state["sigma"] + state["omega2"]
+        out = np.empty((Ns.size, pr.shape[0]))
+        for i, n in enumerate(Ns):
+            f = float(_f_tau(n, tau))
+            mu, me = n * pr, n * pe
+            x = np.log((mu + 0.5) / (me + 0.5))
+            a = 1.0 / (f / (np.maximum(mu, me) + 0.5) + var0)
+            sa = a.sum(axis=1)
+            out[i] = 0.5 * ((a * x * x).sum(axis=1) - (a * x).sum(axis=1) ** 2 / sa)
+    return out[0] if scalar else out
+
+
+def n_needed_vs_euploid(state: dict, e: int, ks, target: float = LN20,
+                        n_max: float = N_NEEDED_MAX):
+    """Smallest number of fragments N (an integer >= 1) at which every karyotype of ``ks`` has
+    an expected log BF >= ``target`` against the unaffected karyotype ``e`` (elbf_vs_euploid,
+    the nuisance values held at their fitted values), and the karyotype that binds there (the
+    smallest expected log BF at that N).  (inf, k) when some karyotype stays below the target
+    up to ``n_max`` (k: the smallest at n_max): untestable (identical dosage on the bins used)
+    or saturated (finite tau: N_eff -> 1 + tau; under the region model the region variance
+    never drops below sigma_c^2 + omega_r^2, and with finite tau f_tau / mu tends to a
+    constant).  The expected log BF need not be monotone in N under the region model: the
+    result is the first crossing on a log-spaced scan (_N_GRID_PER_DECADE points per decade
+    from 1 to n_max, plus the sample's own N), refined by integer bisection between the last
+    scan point below the target and the first at or above it, so that n satisfies
+    h(n) >= target > h(n - 1) (h: the minimum over ``ks``), and n <= the sample's N whenever
+    h(N) >= target there.  (nan, None) for an empty ``ks``."""
+    ks = np.asarray(ks, dtype=int).ravel()
+    if ks.size == 0:
+        return float("nan"), None
+
+    def hmin(n):
+        return elbf_vs_euploid(state, e, ks, np.asarray(n, dtype=float)).min(axis=-1)
+    decades = math.log10(n_max)
+    grid = np.rint(np.logspace(0.0, decades, int(round(decades * _N_GRID_PER_DECADE)) + 1))
+    grid = np.unique(np.r_[grid, round(max(state["N"], 1.0))])
+    grid = grid[(grid >= 1) & (grid <= n_max)]
+    v = elbf_vs_euploid(state, e, ks, grid)                                       # (n, k)
+    ok = np.flatnonzero(v.min(axis=1) >= target)
+    if ok.size == 0:
+        return float("inf"), int(ks[int(np.argmin(v[-1]))])
+    i = int(ok[0])
+    hi = int(grid[i])
+    if i > 0:
+        lo = int(grid[i - 1])
+        while hi - lo > 1:
+            mid = (lo + hi) // 2
+            if hmin([mid])[0] >= target:
+                hi = mid
+            else:
+                lo = mid
+    return float(hi), int(ks[int(np.argmin(elbf_vs_euploid(state, e, ks, float(hi))))])
 
 
 def _pearson(n_b, p, N, tau) -> Dict[str, object]:
@@ -1933,10 +2054,14 @@ def infer(Ns, n_b, M, D, log_prior, partner_D, is_Y, grids: Optional[dict] = Non
     else:
         elbf = _expected_log_bf(P, ref, st.N, th["tau"])
         chi2 = _pearson(st.n_b, P[k_map], st.N, th["tau"])
+    elbf_state = None
+    if st.N > 0:                    # output only (rule-out of common aneuploidies)
+        elbf_state = euploid_elbf_state(terms, ll, G, mix_lp, stray_k, is_unaff, k_map, P,
+                                        th["tau"], st.N, nm["sigma"], rd)
     return InferenceResult(
         log_post=log_post, post=post, log10_bf_vs_unaffected=log10_bf, map_index=k_map,
         nuisance_means=nm,
         chi2=chi2,
         expected_n_b=st.N * P[k_map], callable=elbf > LN20, marginal_loglik=marg,
         expected_log_bf=elbf, map_nuisance=th, ref_index=ref, is_unaffected=is_unaff,
-        N=st.N, region_z=region_z, evidence=evid)
+        N=st.N, region_z=region_z, evidence=evid, elbf_state=elbf_state)

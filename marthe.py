@@ -349,6 +349,8 @@ class Setup(object):
         self.screen_region_names = None     # names of the screen regions / bins (outputs)
         self.screen_bin_names = None
         self.epsY_prior_k = None        # (K, Y) per-karyotype epsY prior weights (--epsY-prior-noY)
+        self.rule_out = None            # karyotypes of the rule-out of euploid calls (--rule-out;
+                                        # None: output.RULE_OUT_DEFAULT)
 
 
 # sigma_c is a variance across regions: with fewer autosomal regions (partial genomes) it
@@ -581,12 +583,27 @@ def setup_model(bundle, build, conds, args):
     if s.screen is not None:
         s.screen_region_names = output.region_names(bins, s.screen_labels)
         s.screen_bin_names = output.bin_names(bins)
+    s.rule_out = rule_out_indices(conds, args)
     bad = [c.name for c, t in zip(conds, s.testable) if not t]
     if bad:
         log("%d karyotype(s) change no bin of this bundle and are not testable: %s"
             % (len(bad), ", ".join(bad[:12]) + (" ..." if len(bad) > 12 else "")))
     log("%d karyotypes, %d bins" % (len(conds), D.shape[1]))
     return s
+
+
+def rule_out_indices(conds, args):
+    """Indices of the karyotypes of the rule-out of euploid calls (output.rule_out): --rule-out
+    names (UserError for an unknown or unaffected name), 'none' (empty), default
+    output.RULE_OUT_DEFAULT (the names the config has)."""
+    names = getattr(args, "rule_out", None)
+    try:
+        idx = output.resolve_rule_out(conds, names)
+    except ValueError as exc:
+        raise UserError("--rule-out: %s" % exc)
+    if names is not None or idx.size:
+        log("rule-out of euploid calls: %s" % (", ".join(conds[i].name for i in idx) or "none"))
+    return idx
 
 
 def screen_options(args, bins, grids, n_auto):
@@ -1339,7 +1356,8 @@ def write_call_outputs(args, bundle, setup, counts, results, errors):
         testable = setup.testable if keep is None else output.testable(D_used, setup.ref_index)
         krows += output.karyotype_rows(names[i], setup.conds, res, testable)
         srows.append(output.summary_row(names[i], bam, bundle.build, setup.conds, res, D_used,
-                                        counts[i].stats, r["mi"], rnames))
+                                        counts[i].stats, r["mi"], rnames,
+                                        getattr(setup, "rule_out", None)))
         srows[-1]["baseline"] = (os.path.basename(setup.baseline_path) if setup.baseline_path
                                  else "-")
         if output.small_event_without_baseline(res, setup.conds, setup.D, r["exp_ref"],
@@ -1471,6 +1489,16 @@ def _weights(text):
     return w
 
 
+def _names(text):
+    """argparse type of --rule-out: comma-separated karyotype names, or 'none' (empty list)."""
+    names = [x.strip() for x in text.split(",") if x.strip()]
+    if not names:
+        raise argparse.ArgumentTypeError("expected karyotype names or 'none', got %r" % text)
+    if [n.lower() for n in names] == ["none"]:
+        return []
+    return names
+
+
 def build_parser():
     """The argparse parser of marthe.py."""
     ap = argparse.ArgumentParser(prog="marthe.py", description=__doc__.split("\n\n")[0],
@@ -1580,6 +1608,16 @@ def build_parser():
     c.add_argument("--bin-screen-delta", type=float, default=screen_mod.DELTA_BIN, metavar="D",
                    help="bin screen: never exclude a bin within D (log ratio) of its segment's "
                    "level (default %(default)g)")
+    c.add_argument("--rule-out", type=_names, default=None, metavar="NAME[,NAME...]|none",
+                   help="common aneuploidies a euploid call is checked against (summary columns "
+                   "not_excluded, log10_bf_vs_ruleout, ruleout_alternative, n_needed_euploid, "
+                   "flag euploid_not_established; excluded: the data favor the call by at least "
+                   "20:1, prior removed): karyotype "
+                   "names of the config, a name without _m/_f standing for both sexes of an "
+                   "autosomal condition; a euploid call is checked against the listed "
+                   "karyotypes of its own sex; 'none': no check. Default: %s (those the config "
+                   "has). Output only: calls and posteriors do not change"
+                   % ",".join(output.RULE_OUT_DEFAULT))
     c.add_argument("--bins", action="store_true", help="write PREFIX.bins.tsv")
     c.add_argument("--plot", action="store_true", help="write PREFIX.<sample>.png (matplotlib)")
     c.set_defaults(func=cmd_call)

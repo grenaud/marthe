@@ -235,6 +235,57 @@ def marthe_label_stats(post, map_index, labels, truth):
 EVIDENCE_MODE = "epsY+mix"     # model.infer evidence split of marthe_evid
 
 
+def _old_qc(q):
+    """The summary's qc_flags without the output-only rule-out flag euploid_not_established:
+    the rows of bench.tsv stay those of the code before the rule-out columns (the frozen runs
+    compare equal); the rule-out of a draw is in the marthe_evid sidecar (ruleout_evidence,
+    bench/ruleout.py)."""
+    return ",".join(f for f in q.split(",") if f != "euploid_not_established") or "-"
+
+
+def ruleout_evidence(res, S, D_used):
+    """Sidecar keys (marthe_evid) for recomputing log10_bf_vs_second and the rule-out of euploid
+    calls under any prior policy (bench/ruleout.py; the evidence columns not_excluded,
+    log10_bf_vs_ruleout, ruleout_alternative need only the marginals and the equivalence, and
+    are recomputed from format 1 sidecars too; the power column n_needed_euploid needs
+    elbf_euploid / n_needed_*): ``equiv_class`` (K,) the smallest index of a karyotype with
+    identical dosage on the bins the model used (output.equivalents); ``ruleout_set`` (K,) bool the
+    karyotypes of the rule-out (Setup.rule_out, default output.RULE_OUT_DEFAULT);
+    ``euploid_index`` (2,) [unaffectedfemale, unaffectedmale]; ``elbf_euploid`` (2, K) the
+    expected log BF (nats) of every karyotype against each of them if it were true, at the
+    draw's N and that euploid's own MAP nuisance values (model.elbf_vs_euploid; power, not
+    evidence); ``n_needed_k`` (2, K) per rule-out karyotype of that
+    euploid's sex the smallest N reaching ln 20 against it (NaN for the others; inf: never);
+    ``n_needed_euploid`` (2,) the same for all of them together (the summary's
+    n_needed_euploid when that euploid is the call; NaN without rule-out karyotypes)."""
+    from marthelib import model, output
+    conds = S.conds
+    K = len(conds)
+    st = res.elbf_state
+    eu = np.array([S.unaff["F"], S.unaff["M"]], dtype=np.int64)
+    ro = S.rule_out if getattr(S, "rule_out", None) is not None else \
+        output.resolve_rule_out(conds)
+    rset = np.zeros(K, dtype=bool)
+    rset[np.asarray(ro, dtype=np.int64)] = True
+    _, first = np.unique(np.asarray(D_used), axis=0, return_index=True)
+    _, inv = np.unique(np.asarray(D_used), axis=0, return_inverse=True)
+    equiv = first[np.asarray(inv).ravel()].astype(np.int64)
+    elbf = np.full((2, K), np.nan)
+    nk = np.full((2, K), np.nan)
+    nset = np.full(2, np.nan)
+    if st is not None:
+        ref = np.asarray(res.ref_index)
+        for r, e in enumerate(eu):
+            elbf[r] = model.elbf_vs_euploid(st, e)
+            ks = [int(k) for k in np.flatnonzero(rset) if ref[k] == e and
+                  not conds[k].is_unaffected]
+            for k in ks:
+                nk[r, k] = model.n_needed_vs_euploid(st, e, [k])[0]
+            nset[r] = model.n_needed_vs_euploid(st, e, ks)[0]
+    return dict(equiv_class=equiv, ruleout_set=rset, euploid_index=eu, elbf_euploid=elbf,
+                n_needed_k=nk, n_needed_euploid=nset)
+
+
 class Marthe(object):
     """marthe through the CLI's own code path, for many draws of sources sharing one bundle."""
 
@@ -379,12 +430,12 @@ class Marthe(object):
             D_used = S.D[:, scr.keep_bins]
             small["screen_excluded_fragments"] = int(np.asarray(mi["n_b"])[~scr.keep_bins].sum())
         row = output.summary_row("draw", "", self.bundle.build, S.conds, res, D_used, sc.stats,
-                                 small)
+                                 small, rule_out_idx=getattr(S, "rule_out", None))
         lab, p_lab, p_truth = marthe_label_stats(res.post, res.map_index, labels, truth)
         flags = ["map=%s" % row["call"], "p_map=%.4g" % row["posterior"],
                  "log10bf=%.3g" % row["log10_bf_call"], "p_male=%.4g" % row["p_male"],
                  "callable=%s" % ("yes" if row["call_callable"] else "no"),
-                 "qc=%s" % row["qc_flags"], bl]
+                 "qc=%s" % _old_qc(row["qc_flags"]), bl]
         if scr is not None:            # the CLI's aberrant-bin/region screen (marthelib/screen.py)
             flags.append("screen=bins:%s,regions:%s,N_excl:%s" % (
                 row["screen_excluded_bins"], row["screen_excluded_regions"],
@@ -402,7 +453,7 @@ class Marthe(object):
                 post=np.asarray(res.post, dtype=float).copy(), map_index=int(res.map_index),
                 N_used=float(res.N), L_epsY=ev["L_epsY"], epsY=ev["epsY"], epsY_lp=ev["epsY_lp"],
                 L_mix=ev["L_mix"], mix_c=ev["mix_c"], mix_partner=ev["mix_partner"],
-                mix_lp=ev["mix_lp"])
+                mix_lp=ev["mix_lp"], **ruleout_evidence(res, S, D_used))
         return out
 
 

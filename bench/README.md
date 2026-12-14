@@ -14,6 +14,7 @@ server prefix every command with
 | `chasm.py`, `chasm_runner.R` | ChASM cohort runs (`RChASM::runChASM`) |
 | `run_bench.py` | runner: spec -> chunked, resumable, parallel results -> `bench.tsv` |
 | `report.py` | metrics, calibration, minimal N, PNG figures, `summary.md` |
+| `ruleout.py` | `log10_bf_vs_second` and the rule-out of euploid calls (evidence from any sidecar, power from format 2) under any prior policy (section 5c) |
 | `common.py` | labels, seeds, source loading, paths |
 | `specs/mini_dry.json` | tiny dry run on the mini bundle (hs37d5 21/22/X/Y) |
 | `specs/full_example.yaml` | template of the real benchmark (whole-genome bundle) |
@@ -360,6 +361,56 @@ policy (stored prior = config prior, equal εY weights): re-scoring a sidecar ma
 `--epsY-prior-noY` ≠ equal call options (spec `marthe_args` or evid_cli options after `--`), or
 one made with the current `call` defaults outside marthe_evid / evid_cli, is an error, because
 its prior or marginal carries that run's policy.
+
+### 5c. Rule-out columns from sidecars (`ruleout.py`)
+
+    ruleout.py EVID [EVID ...] -o OUT.tsv [--policies NAME ...] [--rule-out NAME[,NAME...]|none]
+
+For each draw and policy (default `S1_weq` and the CLI default), the helper recomputes the
+summary columns of `marthe.py call` (README *Outputs*): `log10_bf_vs_second` and
+`bf_alternative`, and for a euploid call `not_excluded`, `log10_bf_vs_ruleout`,
+`ruleout_alternative`, `euploid_not_established` and `n_needed_euploid`. They are always
+computed for the call **under the policy being scored**, which may differ from the sidecar's
+own call.
+
+**Evidence columns (any sidecar).** Every BF is (m_call − m_k) / ln 10, with m the policy's
+marginals (`rescore.policy_marginal`); the karyotype prior cancels, but the call depends on it.
+- `bf_alternative` is the karyotype with the highest policy posterior among those not
+  equivalent to the call.
+- `not_excluded` holds the rule-out karyotypes of the call's sex whose BF is below log10 20,
+  plus those equivalent to the call, ordered by BF ascending. The rule-out set is the stored
+  `ruleout_set` (format 2), the CLI default list resolved on the sidecar's condition table
+  (format 1), or `--rule-out`.
+- `log10_bf_vs_ruleout` / `ruleout_alternative` are the smallest of these BFs and its karyotype.
+- The flag is set when `not_excluded` is not empty.
+
+These columns are exact under every policy for both formats: they need only the marginals and
+the equivalence classes. Format 2 stores the classes as dosage classes (`equiv_class`); format 1
+derives them from the evidence (karyotypes whose `L_epsY` rows agree within 1e-9 nats). This
+covers, e.g., `work/bench/results/full_v1_evid`, `work/manuscript/lowN/bench` and
+`work/manuscript/realds/bench`.
+
+**Power column (format 2 only).** `n_needed_euploid` is NA for format 1 sidecars.
+- Sidecar format 2 (`EVID_FORMAT`, sidecars made by this code; `methods.ruleout_evidence`) adds
+  per draw:
+  - `equiv_class` (K,): the dosage-equivalence classes on the bins the model used;
+  - `ruleout_set` (K,): the rule-out karyotypes;
+  - `euploid_index` (2,) = [unaffectedfemale, unaffectedmale];
+  - `elbf_euploid` (2, K): the expected log BF (nats) of every karyotype against each euploid,
+    at the draw's N and that euploid's own MAP nuisance values;
+  - `n_needed_k` (2, K): the N needed per rule-out karyotype of that sex;
+  - `n_needed_euploid` (2,): the N needed for all of them.
+- Under D these keys reproduce the CLI exactly. Under another policy, n_needed uses D's
+  nuisance fit, which is an approximation: the εY weights may move the euploid's MAP εY, and
+  the karyotype posterior moves σ_c's posterior mean. `tests/test_ruleout_bench.py` checks it
+  against the CLI on draws of real trisomy-21 libraries.
+- Format 1 sidecars cannot give n_needed. It needs the draw's bin or region shares at the
+  euploid's fitted nuisance values (stratum composition, MAP mixture, ε, εY, τ) and σ_c's
+  posterior mean, none of which they store.
+- To get format 2 sidecars, rerun marthe_evid on the same spec with this code (draws are
+  reproducible from their seeds).
+
+`rescore.py` reads both formats unchanged.
 
 ### 6. Report (`report.py`)
 

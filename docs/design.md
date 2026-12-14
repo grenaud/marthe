@@ -43,7 +43,12 @@ marthe.py baseline --bundle BUNDLE -o BUNDLE.baseline.npz [--sex S=F|M ...] [--m
 - BAM/CRAM input (CRAM needs `--ref`). Multiple BAMs processed in parallel with `-t`.
 - Output: `PREFIX.marthe.tsv` (one row per karyotype: name, sex, prior, posterior, log10BF vs best unaffected,
   callable flag), `PREFIX.summary.tsv` (one row per BAM: call, posterior, second best, N fragments, build,
-  ε/εY/τ/c posterior means, QC flags), optional `PREFIX.bins.tsv` (observed vs expected per bin) and `--plot`.
+  ε/εY/τ/c posterior means, QC flags; output only: the prior-free log10 BF of the call against its best
+  non-equivalent alternative, and for a euploid call the common aneuploidies (`--rule-out`) that the evidence
+  does not exclude (observed prior-free log10 BF of the call against them < log10 20, or equivalent to the
+  call), the weakest of them with its BF, and the N at which all of them would be excluded in expectation
+  (power), flag `euploid_not_established` when the list is not empty; README *Outputs*),
+  optional `PREFIX.bins.tsv` (observed vs expected per bin) and `--plot`.
 
 ## 2. Build and contig handling
 - Build detection from @SQ lengths of chr1: 249250621 → GRCh37 (hg19/hs37d5/b37), 248956422 → GRCh38,

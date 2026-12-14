@@ -574,7 +574,11 @@ def test_real_safety_flips_truth_soft_and_untruthed(tmp_path):
 def test_wg_legacy_prior_outputs_byte_identical_to_unmodified_code(tmp_path):
     """marthe.py call --from-counts (whole-genome bundle, -t 1) of this code with the legacy
     prior flags (marthe.LEGACY_PRIOR_ARGS) and of the unmodified code ($MARTHE_ORIG_CODE, its
-    defaults): identical .marthe.tsv / .summary.tsv / .bins.tsv."""
+    defaults): identical .marthe.tsv / .bins.tsv, and .summary.tsv / stdout identical but for
+    the output-only rule-out additions of this code (summary columns appended after the old
+    ones, qc flag euploid_not_established): every old column identical, the qc_flags once that
+    flag is removed (a summary of the unmodified code that already has the new columns is
+    compared whole)."""
     import marthe
     e = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", OMP_NUM_THREADS="1",
              OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1")
@@ -590,7 +594,28 @@ def test_wg_legacy_prior_outputs_byte_identical_to_unmodified_code(tmp_path):
         outs[tag] = {x: open(o + x, "rb").read() for x in (".marthe.tsv", ".summary.tsv",
                                                             ".bins.tsv")}
         outs[tag]["stdout"] = r.stdout
-    assert outs["orig"] == outs["dev"]
+    a, b = outs["orig"], outs["dev"]
+    assert a[".marthe.tsv"] == b[".marthe.tsv"] and a[".bins.tsv"] == b[".bins.tsv"]
+    sa, sb = (x[".summary.tsv"].decode().rstrip("\n").split("\n") for x in (a, b))
+    ha, hb = sa[0].split("\t"), sb[0].split("\t")
+    assert hb[:len(ha)] == ha and len(sa) == len(sb)
+    q = ha.index("qc_flags")
+    for la, lb in zip(sa[1:], sb[1:]):
+        fa, fb = la.split("\t"), lb.split("\t")[:len(ha)]
+        fb[q] = _strip_flag(fb[q])
+        assert fa == fb
+    oa, ob = a["stdout"].decode().split("\n"), b["stdout"].decode().split("\n")
+    assert len(oa) == len(ob)
+    for la, lb in zip(oa, ob):
+        fb = lb.split("\t")
+        if len(fb) == 6:
+            fb[5] = _strip_flag(fb[5])
+        assert la == "\t".join(fb)
+
+
+def _strip_flag(q, flag="euploid_not_established"):
+    """A qc_flags value without the rule-out flag ('-' if nothing is left)."""
+    return ",".join(f for f in q.split(",") if f != flag) or "-"
 
 
 def test_criterion_incomplete_when_a_required_real_dataset_is_missing(monkeypatch):

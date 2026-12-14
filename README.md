@@ -126,6 +126,7 @@ Main options:
 | `--epsY-prior W1,W2,W3,W4` | equal | prior weights of the Y-stray grid εY = 0, 1e-5, 1e-4, 1e-3 (normalised; 0 drops a value) |
 | `--epsY-prior-noY W1,W2,W3,W4` | 1,1,0.3,0 | εY prior weights of the karyotypes without a Y chromosome only (no Y copy in their dosage); legacy: `1,1,1,1` (= `--epsY-prior`) |
 | `--x-aneuploidy-scale S` | 10 (1 with `--sex-prior equal` or `--sex-aneuploidy-scale` ≠ 1) | with `--sex-prior incidence` and `--sex-aneuploidy-scale 1`: only the X aneuploidies (klinefelter, Turner, XXX) at S × incidence; legacy: 1 |
+| `--rule-out NAME[,NAME...]\|none` | `Down,Edwards,Patau,klinefelter,Jacobs,Turner,XXX` | common aneuploidies a euploid call is checked against (summary `not_excluded`, `log10_bf_vs_ruleout`, `ruleout_alternative`, `n_needed_euploid`, flag `euploid_not_established`; excluded: the data favor the call by at least 20:1, the prior removed; see *Outputs*); a name without `_m`/`_f` means both sexes of an autosomal condition; `none`: no check (these columns `-`, no flag); output only |
 | `--bins`, `--plot` | off | per-bin table, PNG per sample |
 | `-t` | 1 | parallel BAMs |
 | `--save-counts DIR` | off | also write each input's per-bin/stratum counts to `DIR/<sample>.counts.npz` |
@@ -314,7 +315,11 @@ Fragment rules:
   * `testable`: whether the karyotype changes the dosage of at least one bin. If not, no
     amount of data can detect it on this reference.
 * `PREFIX.summary.tsv` has one row per BAM:
-  * `call`, `posterior`, `second`, `second_posterior` and `log10_bf_call`.
+  * `call`, `posterior`, `second`, `second_posterior` and `log10_bf_call` (log10 BF of the
+    call against the unaffected karyotype of its sex; 0 for an unaffected call).
+  * `call_callable`: whether the expected log BF of the call against its reference exceeds
+    ln 20 (for an unaffected call the reference is the unaffected karyotype of the other sex,
+    so for euploid calls it only says that the sex is resolved; see `not_excluded`).
   * `p_male`: the summed posterior of the male karyotypes.
   * `equivalent_to_call`: karyotypes with identical dosage on every bin (for example
     `Cat_eye` and `Cat_eye_longarm` on hs37d5).
@@ -375,9 +380,78 @@ Fragment rules:
   * `mosaic_level_call`: the call is not unaffected and is supported only at a mosaic level
     (P(mixture > 0 | call) > 0.5 and E[mixture | call] ≥ 0.15). Coverage artefacts over a whole
     arm produce the same signal; confirm such a call independently.
+  * `euploid_not_established`: the call is unaffected (euploid) but the data do not exclude
+    at least one common aneuploidy of its sex (`not_excluded` below is not empty): the BF of
+    the call against it, the prior removed, is below 20, so the euploid call rests on the
+    prior. At 1e3-3e3 reads a trisomic sample is often called euploid with a posterior of
+    about 0.97. The flag is about the evidence observed in this sample. It fires whether the
+    depth is too low to tell the karyotypes apart or the data actually favor the trisomy (e.g.
+    a 47,XX,+21 library at about 2,200 fragments: called euploid with posterior 0.96 while the
+    data favor `Down_f` 36:1). Comparing `n_needed_euploid` with `N`, next to
+    `log10_bf_vs_ruleout`, tells the two cases apart (see `n_needed_euploid` below).
+  * The last six columns are output only. They change no call, posterior, other column or
+    other flag, and are appended after `qc_flags`:
+    * `log10_bf_vs_second`: log10 Bayes factor of the call against `bf_alternative`, with the
+      karyotype prior removed. `bf_alternative` is the karyotype with the highest posterior
+      among those not equivalent to the call (equivalent: identical dosage on every bin used,
+      see `equivalent_to_call`; `second` stays as it is, even when it is an equivalent
+      karyotype). The value is [(log post_call − log post_alt) − (log prior_call − log
+      prior_alt)] / ln 10, with the karyotype prior actually used (after `--sex-prior`,
+      `--x-aneuploidy-scale` ...). It is computed as (m_call − m_alt) / ln 10 from the
+      marginal log likelihoods m, so it does not underflow when post_alt is 0. Nuisance priors
+      (e.g. the εY weights of `--epsY-prior-noY`) are part of the marginal likelihood. A small
+      or negative value next to a high posterior means that the call rests on its prior. NA
+      when every karyotype is equivalent to the call. Caveat for euploid calls: the runner-up
+      is ranked by posterior, so it is often the euploid of the other sex (large prior). The
+      value then measures sex resolution only, and a large positive value does not mean that
+      a trisomy is excluded (e.g. +2.15 against `unaffectedfemale` for a 47,XY,+21 library at
+      about 700 fragments, while the data slightly favor `Down_m`). For the common
+      aneuploidies use `log10_bf_vs_ruleout` and `not_excluded`.
+    * `not_excluded` (euploid calls only, else `-`): the checked karyotypes that the data do
+      not exclude. The checked karyotypes are those of the `--rule-out` list of the call's sex.
+      By default these are trisomy 21, 18 and 13 of that sex (`Down_m`/`Down_f`, `Edwards_*`,
+      `Patau_*`); for a male call also 47,XXY `klinefelter` and 47,XYY `Jacobs`, and for a
+      female call 45,X `Turner` and 47,XXX `XXX`. (The called euploid is the reference of each
+      of these karyotypes: 45,X and 47,XXX are female conditions of the config, 47,XXY and
+      47,XYY male.) A karyotype k is not excluded when the observed log10 BF of the call
+      against it, (m_call − m_k) / ln 10 as for `log10_bf_vs_second`, is below log10 20 ≈
+      1.301, i.e. the data favor the euploid by less than 20:1 (or favor k). It is also not
+      excluded when it is equivalent to the call (identical dosage on every bin used, e.g. its
+      chromosome excluded by the screen or absent from a partial bundle): it is untestable and
+      can never be excluded. Its marginal likelihood is then that of the call, so its BF is 0
+      and it would be listed anyway. The list is ordered by that BF, the weakest exclusion
+      (smallest BF) first; ties keep the karyotype order. `-` means one of three things:
+      every checked karyotype is excluded; the call is not euploid; or no karyotype of the
+      `--rule-out` list applies to the call's sex (e.g. `--rule-out none`, or only female
+      conditions listed for a male call). In the last case `n_needed_euploid` and
+      `log10_bf_vs_ruleout` are `-` as well.
+    * `n_needed_euploid` (euploid calls only, else `-`): the power of the depth, not the
+      evidence. It is the smallest number of fragments N at which all the checked karyotypes
+      would reach an expected log BF of ln 20 against the called euploid, if each of them were
+      true, with the fitted nuisance values (τ, ε, εY, mixture, σ_c, ω_r) held fixed. This is
+      the computation of `expected_log10_bf` in `PREFIX.marthe.tsv` as a function of N. The
+      value is the first crossing on a log-spaced scan, refined by integer bisection: the
+      expected log BF is not linear in N, and with region dispersion not necessarily
+      monotone. `inf` means some checked karyotype can never reach ln 20 at these nuisance
+      values (searched up to 1e12). Either it is untestable on this bin set (identical
+      dosage), or its expected log BF saturates: with a finite τ the effective number of
+      fragments tends to 1 + τ, and with σ_c > 0 or a baseline ω_r² the region variance never
+      falls below σ_c² + ω_r². How to read it next to `not_excluded`: n_needed > `N` with a
+      non-empty `not_excluded` means the depth is too low, so sequence more. n_needed ≤ `N`
+      with a non-empty `not_excluded` means the depth suffices in expectation but the data do
+      not favor the euploid: the karyotype may be present, so look at its BF. n_needed > `N`
+      with an empty `not_excluded` means the evidence already excludes everything, although a
+      sample of this depth usually would not.
+    * `log10_bf_vs_ruleout`, `ruleout_alternative` (euploid calls only, else `-`): the
+      smallest observed log10 BF of the call against the checked karyotypes, and the karyotype
+      it is against. This is the first entry of `not_excluded` when that list is not empty.
+      A negative value means the data favor that aneuploidy over the euploid call (e.g. −1.56
+      against `Down_f`: 36:1 for trisomy 21). The value is ≥ log10 20 exactly when nothing is
+      left in `not_excluded`. It is 0 for an equivalent (untestable) karyotype.
   * `status`: `ok`; `no_fragments` when no fragment was kept (no call is made, the call
-    columns are NA, the karyotype table holds the prior, see `dropped_reasons`); or the error
-    for a BAM that failed (including a worker process killed, e.g. out of memory). The other
+    columns and the six output-only columns above are NA, the karyotype table holds the prior,
+    see `dropped_reasons`); or the error for a BAM that failed (including a worker process
+    killed, e.g. out of memory). The other
     BAMs are still processed and the exit code is 1. Invalid options or unwritable output
     paths are reported before any work starts (exit code 2).
 * `PREFIX.bins.tsv` (`--bins`) has one row per bin with these columns:
@@ -639,6 +713,24 @@ last block of a small output; usage errors (including descriptors not given to m
 `dump --all-reads` on a stream); `--bam-out /dev/null` and a FIFO path; empty input;
 `--no-PG`, `--sample` (also on a file without `--bam-out`), `@PG` chaining; `--save-counts` of a stream; mixed stream
 and file inputs with `-t 2`; `dump` from standard input.
+`test_ruleout.py` covers the output-only rule-out columns: `log10_bf_vs_second` against the
+definition (posterior and prior differences), the skipping of equivalent karyotypes, ties and
+posteriors that underflow to 0; `--rule-out` name resolution (default list on the shipped
+config, sexes of 45,X / 47,XXY ...); `not_excluded`, `log10_bf_vs_ruleout` and
+`ruleout_alternative` against the marginals by hand, at low N (all listed, weakest first) and
+high N (all excluded, no flag), the ordering and ties, the threshold, ±inf / NaN BFs, an
+equivalent (untestable) karyotype always listed (BF exactly 0 on a real inference), and a
+trisomic sample called euploid by its prior at a depth with enough power (n_needed ≤ N):
+flagged by the evidence; the expected log BF against a euploid at the sample's N equal to
+`expected_log10_bf` (bin and region model) and, for the non-called euploid, to the value at
+its own MAP; `n_needed_euploid` against the closed form of the bin model, as the first
+crossing (h(n) ≥ ln 20 > h(n − 1)) under the region model, `inf` for saturation and
+untestable karyotypes; the CLI end to end (against the BFs of `PREFIX.marthe.tsv`); and,
+against the unmodified code (`$MARTHE_ORIG_CODE`, default the project's `code/`), identical
+`.marthe.tsv`, `.bins.tsv` and old summary columns. `bench/tests/test_ruleout_bench.py`
+compares `bench/ruleout.py` on sidecars of both formats with `marthe.py call` on draws of
+real trisomy-21 libraries, and on existing format 1 sidecars of the realds benchmark with the
+stored marginals.
 `bench/tests/test_robustness_sets.py` smoke-tests the robustness-set generators
 `bench/robustness/make_tb5.py` (TB5, TB5b) and `make_tb6.py` (TB6).
 
@@ -649,7 +741,10 @@ Code layout of the additions: `marthelib/model.py` (`region_delta`, `_laplace_de
 `--keep-centromeres`: `model_bin_set`, `subset_bins`; `genome.centromere_bins`;
 `fragments.model_inputs(keep=)`; `baseline.save/load(keep=)`), `marthelib/screen.py`
 (aberrant-bin/region screen; `marthe.infer_counts`, `_infer_kept`, `expected_counts`,
-`screen_options`; `fragments.subset_inputs`; `output.screen_flags`, `mosaic_level_call`).
+`screen_options`; `fragments.subset_inputs`; `output.screen_flags`, `mosaic_level_call`);
+rule-out columns: `model.euploid_elbf_state`, `elbf_vs_euploid`, `n_needed_vs_euploid`
+(`InferenceResult.elbf_state`), `output.bf_alternative`, `log10_bf_between`,
+`resolve_rule_out`, `rule_out`, `marthe.rule_out_indices` (`--rule-out`).
 
 ### End-to-end test (`tests/test_e2e.py`)
 

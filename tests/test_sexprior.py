@@ -188,7 +188,8 @@ def test_legacy_prior_outputs_byte_identical_to_unmodified_code(env):
     """The legacy prior flags (marthe.LEGACY_PRIOR_ARGS: --x-aneuploidy-scale 1
     --epsY-prior-noY 1,1,1,1): the call outputs (karyotype table, summary, bins) are
     byte-identical to those of the unmodified code ($MARTHE_ORIG_CODE, run in a subprocess on
-    the same bundle and BAMs, with its defaults)."""
+    the same bundle and BAMs, with its defaults); the summary but for the output-only rule-out
+    columns and flag of this code (test_ruleout.summary_matches_old)."""
     dev = _run_dev(env, os.path.join(env["dir"], "dev", "run"), marthe.LEGACY_PRIOR_ARGS)
     prefix = os.path.join(env["dir"], "orig", "run")
     os.makedirs(os.path.dirname(prefix), exist_ok=True)
@@ -200,7 +201,11 @@ def test_legacy_prior_outputs_byte_identical_to_unmodified_code(env):
                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=env["dir"])
     assert r.returncode == 0, r.stderr.decode()[-2000:]
     for ext, data in dev.items():
-        assert open(prefix + ext, "rb").read() == data, ext
+        if ext == ".summary.tsv":     # + the output-only rule-out columns / flag (test_ruleout)
+            from test_ruleout import summary_matches_old
+            assert summary_matches_old(open(prefix + ext).read(), data.decode()), ext
+        else:
+            assert open(prefix + ext, "rb").read() == data, ext
 
 
 _ORIG_POST_DRIVER = r"""

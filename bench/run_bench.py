@@ -467,7 +467,8 @@ def evid_path(chunk):
     return chunk[:-4] + ".evid.npz"
 
 
-EVID_FORMAT = 1
+EVID_FORMAT = 2      # 2: + the rule-out keys of methods.ruleout_evidence (format 1 sidecars
+                     # lack them; rescore.py reads both)
 
 
 def evid_record(row, ev):
@@ -478,6 +479,10 @@ def evid_record(row, ev):
     return dict(row=row, ev=ev, status=status)
 
 
+RULEOUT_KEYS = ("equiv_class", "ruleout_set", "euploid_index", "elbf_euploid", "n_needed_k",
+                "n_needed_euploid")
+
+
 def write_evidence(path, recs, table, marthe_args):
     """Write the evidence sidecar of a chunk: draw identifiers (dataset, source, transform, gc,
     case, truth, N, rep, seed, n_pool), status (ok / no_fragments / insufficient_pool), the
@@ -485,7 +490,10 @@ def write_evidence(path, recs, table, marthe_args):
     once (Marthe.condition_table: name, harness label, prior role, sex, kind, class,
     incidence, unaffected) and per draw the log prior used, marginal_loglik, post, map_index,
     L_epsY (R, K, Y) with epsY (Y,) / epsY_lp (R, Y), and L_mix (R, K, J) with mix_c,
-    mix_partner (J,) / mix_lp (R, K, J) (NaN for draws without evidence)."""
+    mix_partner (J,) / mix_lp (R, K, J) (NaN for draws without evidence); format 2 also
+    methods.ruleout_evidence per draw: equiv_class (R, K) (-1 without evidence), ruleout_set
+    (R, K), euploid_index (R, 2) (-1), elbf_euploid (R, 2, K), n_needed_k (R, 2, K),
+    n_needed_euploid (R, 2) (NaN without evidence) (bench/ruleout.py)."""
     R = len(recs)
     K = table["cond_name"].size
     ok = [r["ev"] for r in recs if r["ev"] is not None]
@@ -507,12 +515,18 @@ def write_evidence(path, recs, table, marthe_args):
     arrs = dict(log_prior=nan((R, K), np.nan), marginal_loglik=nan((R, K), np.nan),
                 post=nan((R, K), np.nan), map_index=nan(R, -1, dtype=np.int64),
                 N_used=nan(R, np.nan), L_epsY=nan((R, K, Y), np.nan), epsY_lp=nan((R, Y), np.nan),
-                L_mix=nan((R, K, J), np.nan), mix_lp=nan((R, K, J), np.nan))
+                L_mix=nan((R, K, J), np.nan), mix_lp=nan((R, K, J), np.nan),
+                equiv_class=nan((R, K), -1, dtype=np.int64), ruleout_set=nan((R, K), False),
+                euploid_index=nan((R, 2), -1, dtype=np.int64),
+                elbf_euploid=nan((R, 2, K), np.nan), n_needed_k=nan((R, 2, K), np.nan),
+                n_needed_euploid=nan((R, 2), np.nan))
     for i, r in enumerate(recs):
         ev = r["ev"]
         if ev is None:
             continue
         for k in arrs:
+            if k in RULEOUT_KEYS and k not in ev:     # an evidence dict without them
+                continue
             arrs[k][i] = ev[k]
     out.update(arrs)
     out["epsY"] = ok[0]["epsY"] if ok else np.zeros(0)

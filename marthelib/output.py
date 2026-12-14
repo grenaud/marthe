@@ -5,7 +5,11 @@ Files written per run (PREFIX given by ``--out``):
 * ``PREFIX.marthe.tsv``   one row per (sample, karyotype): prior, posterior, log10 BF against the
   best unaffected karyotype, expected log10 BF, callable / testable flags.
 * ``PREFIX.summary.tsv``  one row per BAM: call, posterior, runner-up, P(male), N fragments, build,
-  nuisance posterior means (eps, epsY, tau, mixture = contamination or mosaicism), QC flags.
+  nuisance posterior means (eps, epsY, tau, mixture = contamination or mosaicism), QC flags,
+  the prior-free log10 BF of the call against its best non-equivalent alternative and, for a
+  euploid call, the rule-out of the common aneuploidies (not_excluded: those the observed
+  evidence does not exclude; n_needed_euploid: the depth at which all of them would be
+  excluded in expectation; log10_bf_vs_ruleout / ruleout_alternative: the weakest of them).
 * ``PREFIX.bins.tsv``     (``--bins``) observed and expected fragments per bin under the MAP
   karyotype and under the unaffected karyotype of the same sex.
 * ``PREFIX.<sample>.png`` (``--plot``) observed/expected per bin and the posterior of the top
@@ -30,7 +34,8 @@ SUMMARY_COLUMNS = ("sample", "bam", "status", "build", "call", "posterior", "cal
                    "sigma_c", "p_sigma_c0", "screen_excluded_bins", "screen_excluded_regions",
                    "screen_excluded_frac", "screen_sigma", "screen_phi", "N_excluded_screen",
                    "baseline", "chi2", "chi2_df", "chi2_p", "dropped_fragments", "dropped_reasons",
-                   "qc_flags")
+                   "qc_flags", "log10_bf_vs_second", "bf_alternative", "not_excluded",
+                   "n_needed_euploid", "log10_bf_vs_ruleout", "ruleout_alternative")
 SIGMA_FLAG_P = 0.95   # flag chromosome_scale_noise when P(sigma_c >= 0.035) exceeds this
 REGION_Z_FLAG = 4.0   # flag region_outlier:<region> when a region's standardised residual
                       # under the call (model._region_diagnostics) exceeds this in size
@@ -48,6 +53,17 @@ SMALL_EVENT_FRAC = 0.01       # small_event_without_baseline: the call changes l
 #                               share of the expected autosomal fragments (and no baseline)
 MOSAIC_FLAG_P = 0.5           # mosaic_level_call: P(c > 0 | call) above this ...
 MOSAIC_FLAG_C = 0.15          # ... and E[c_eff | call] at least this
+# Rule-out of common aneuploidies for euploid calls (summary columns not_excluded,
+# n_needed_euploid, log10_bf_vs_ruleout, ruleout_alternative, flag euploid_not_established;
+# rule_out): karyotype names of the config, a name without the _m / _f suffix of an
+# autosomal condition standing for both (resolve_rule_out).
+# Shipped config: trisomy 21 / 18 / 13 (Down_*, Edwards_*, Patau_*), 47,XXY (klinefelter, M),
+# 47,XYY (Jacobs, M), 45,X (Turner, F), 47,XXX (XXX, F).  A euploid call is checked against
+# the listed karyotypes whose reference (config.reference_indices) is the called karyotype,
+# i.e. the aneuploid ones of its own sex.
+RULE_OUT_DEFAULT = ("Down", "Edwards", "Patau", "klinefelter", "Jacobs", "Turner", "XXX")
+LOG10_20 = math.log10(20.0)   # rule_out: a karyotype is excluded when the observed log10 BF of
+                              # the euploid call against it is at least this (20:1)
 
 
 def fmt(x):
@@ -110,6 +126,117 @@ def equivalents(D, k):
     same = np.all(D == D[k], axis=1)
     same[k] = False
     return np.flatnonzero(same)
+
+
+def bf_alternative(res, D, k=None):
+    """Index of the runner-up of the call k (default: the MAP karyotype) for
+    log10_bf_vs_second: the karyotype with the highest posterior among those NOT equivalent to
+    k (equivalents: identical dosage in every bin of ``D``) and other than k.  Ordered by the
+    log posterior (finite where the posterior underflows to 0), ties by the marginal log
+    likelihood, then by index.  None when every karyotype is k or equivalent to it."""
+    k = int(res.map_index) if k is None else int(k)
+    K = np.asarray(res.post).size
+    skip = np.zeros(K, dtype=bool)
+    skip[k] = True
+    skip[equivalents(D, k)] = True
+    if skip.all():
+        return None
+    cand = np.flatnonzero(~skip)
+
+    def key(x):
+        x = np.asarray(x, dtype=float)[cand]
+        return -np.where(np.isnan(x), -np.inf, x)
+    order = np.lexsort((cand, key(res.marginal_loglik), key(res.log_post)))   # last key first
+    return int(cand[order[0]])
+
+
+def log10_bf_between(res, k, alt):
+    """log10 Bayes factor of karyotype k against karyotype alt with the karyotype prior removed,
+    [(log post_k - log post_alt) - (log prior_k - log prior_alt)] / ln 10, computed as
+    (marginal_loglik[k] - marginal_loglik[alt]) / ln 10: model.infer sets log_post = log_prior +
+    marginal_loglik - const with the karyotype prior actually used (after --sex-prior,
+    --x-aneuploidy-scale ...), and the nuisance priors (e.g. the per-karyotype epsY weights of
+    --epsY-prior-noY) are part of the marginal likelihood.  Log scale throughout: no underflow
+    when post_alt is 0.  +inf when only alt is impossible, NaN when both are."""
+    m = np.asarray(res.marginal_loglik, dtype=float)
+    with np.errstate(invalid="ignore"):
+        return float((m[int(k)] - m[int(alt)]) / math.log(10.0))
+
+
+def resolve_rule_out(conds, names=None, strict=None):
+    """Indices (sorted) of the aneuploid karyotypes of ``conds`` named in ``names`` (default:
+    RULE_OUT_DEFAULT; an empty list: none).  A name matches the karyotype of that name, or the
+    _m and _f karyotypes of an autosomal condition (``Down`` -> Down_m, Down_f).  ``strict``
+    (default: True when ``names`` is given): a name that matches no karyotype, or names an
+    unaffected karyotype, is a ValueError; the default list silently skips the names the
+    config does not have."""
+    strict = names is not None if strict is None else strict
+    names = RULE_OUT_DEFAULT if names is None else tuple(names)
+    out = set()
+    for n in names:
+        hit = [i for i, c in enumerate(conds)
+               if c.name == n or (c.cls == "a" and c.name in (n + "_m", n + "_f"))]
+        if strict and not hit:
+            raise ValueError("no karyotype named %r (nor %s_m / %s_f)" % (n, n, n))
+        if any(conds[i].is_unaffected for i in hit):
+            if strict:
+                raise ValueError("%r is an unaffected karyotype, not an aneuploidy" % n)
+            hit = [i for i in hit if not conds[i].is_unaffected]
+        out.update(hit)
+    return np.array(sorted(out), dtype=np.int64)
+
+
+def rule_out(res, conds, rule_out_idx=None, D=None):
+    """Rule-out of common aneuploidies for a euploid call (evidence): dict(not_excluded,
+    log10_bf_vs_ruleout, ruleout_alternative, n_needed_euploid, binding, flag, checked, bf).
+    For a call that is an unaffected karyotype e, the checked karyotypes are those of
+    ``rule_out_idx`` (default: resolve_rule_out(conds)) whose reference (res.ref_index,
+    config.reference_indices) is e, i.e. the aneuploid ones of e's sex.  For each, the OBSERVED
+    log10 BF of the call against it, the karyotype prior removed (log10_bf_between: (m_e -
+    m_k) / ln 10 from res.marginal_loglik).
+
+    * not_excluded: comma list of the checked karyotypes whose observed log10 BF is below
+      log10 20 (NaN counts as below), and of those equivalent to the call (identical dosage on
+      every bin of ``D``, output.equivalents: untestable, never excluded; their BF is the
+      marginal difference, 0 when the likelihoods are identical), ordered by that BF ascending
+      (the weakest first; ties: karyotype order); '-' if none.
+    * log10_bf_vs_ruleout / ruleout_alternative: the smallest of those BFs over all checked
+      karyotypes and its karyotype (first in that order).
+    * n_needed_euploid (power, not evidence): the smallest N at which all checked karyotypes
+      would reach an EXPECTED log BF of ln 20 against e, at e's fitted nuisance values
+      (model.n_needed_vs_euploid; inf: never); binding: the karyotype that binds there; '-'
+      without res.elbf_state.
+    * flag (euploid_not_established): not_excluded is not empty.
+
+    bf: {name: observed log10 BF} of the checked karyotypes.  For a non-euploid call, no
+    karyotype to check, or no fragments: every column '-', no flag."""
+    out = dict(not_excluded="-", n_needed_euploid="-", log10_bf_vs_ruleout="-",
+               ruleout_alternative="-", binding=None, flag=False, checked=[], bf={})
+    if res.N <= 0 or conds is None:
+        return out
+    e = int(res.map_index)
+    if not conds[e].is_unaffected:
+        return out
+    idx = resolve_rule_out(conds) if rule_out_idx is None else np.asarray(rule_out_idx, int)
+    ref = np.asarray(res.ref_index)
+    ks = np.array([k for k in idx if ref[k] == e and not conds[k].is_unaffected], dtype=np.int64)
+    if ks.size == 0:
+        return out
+    bf = np.array([log10_bf_between(res, e, k) for k in ks])
+    eq = set(equivalents(D, e).tolist()) if D is not None else set()
+    order = np.lexsort((ks, np.where(np.isnan(bf), -np.inf, bf)))        # last key first
+    low = [int(j) for j in order if int(ks[j]) in eq or not bf[j] >= LOG10_20]
+    j0 = int(order[0])
+    out.update(not_excluded=",".join(conds[ks[j]].name for j in low) or "-", flag=bool(low),
+               checked=[conds[k].name for k in ks], log10_bf_vs_ruleout=float(bf[j0]),
+               ruleout_alternative=conds[ks[j0]].name,
+               bf={conds[k].name: float(v) for k, v in zip(ks, bf)})
+    st = getattr(res, "elbf_state", None)
+    if st is not None:
+        from . import model
+        n, b = model.n_needed_vs_euploid(st, e, ks)
+        out.update(binding=conds[b].name, n_needed_euploid=int(n) if math.isfinite(n) else n)
+    return out
 
 
 def region_names(bins, regions):
@@ -314,11 +441,17 @@ def format_reasons(reasons, top=5):
     return ",".join("%s:%d" % kv for kv in reasons[:top])
 
 
-def summary_row(sample, bam, build_name, conds, res, D, sc_stats, mi, region_names=None):
+def summary_row(sample, bam, build_name, conds, res, D, sc_stats, mi, region_names=None,
+                rule_out_idx=None):
     """One dict per BAM for PREFIX.summary.tsv.
 
     Without kept fragments the posterior is the prior: no call is made (status
-    ``no_fragments``, call columns NA) and ``dropped_reasons`` says why."""
+    ``no_fragments``, call columns NA) and ``dropped_reasons`` says why.  ``rule_out_idx``:
+    indices of the karyotypes checked by the rule-out of a euploid call (rule_out; None: the
+    default list RULE_OUT_DEFAULT, an empty array: none).  The columns log10_bf_vs_second,
+    bf_alternative, not_excluded, n_needed_euploid, log10_bf_vs_ruleout, ruleout_alternative
+    and the flag euploid_not_established (appended last) are output only: every other value is
+    as without them."""
     reasons = format_reasons(drop_reasons(sc_stats)) or "-"
     if res.N <= 0:
         return dict(sample=sample, bam=bam, status="no_fragments", build=build_name, N=0,
@@ -342,6 +475,11 @@ def summary_row(sample, bam, build_name, conds, res, D, sc_stats, mi, region_nam
                        screen_excluded_frac=scr.excluded_frac(), screen_sigma=scr.sigma_region,
                        screen_phi=scr.phi_region,
                        N_excluded_screen=int(mi.get("screen_excluded_fragments", 0)))
+    alt = bf_alternative(res, D, k)
+    ro = rule_out(res, conds, rule_out_idx, D)
+    flags = qc_flags(res, sc_stats, mi, call_callable, region_names, conds)
+    if ro["flag"]:
+        flags.append("euploid_not_established")
     return dict(
         sample=sample, bam=bam, status="ok", build=build_name, call=conds[k].name,
         posterior=float(post[k]), call_sex=conds[k].sex, p_male=float(post[male].sum()),
@@ -357,8 +495,12 @@ def summary_row(sample, bam, build_name, conds, res, D, sc_stats, mi, region_nam
         sigma_c=nm.get("sigma"), p_sigma_c0=nm.get("p_sigma0"),
         chi2=res.chi2.get("stat"), chi2_df=res.chi2.get("df"), chi2_p=res.chi2.get("pvalue"),
         dropped_fragments=mi.get("dropped_fragments", 0), dropped_reasons=reasons,
-        qc_flags=",".join(qc_flags(res, sc_stats, mi, call_callable, region_names, conds)) or "-",
-        **sc_cols)
+        qc_flags=",".join(flags) or "-",
+        log10_bf_vs_second=log10_bf_between(res, k, alt) if alt is not None else None,
+        bf_alternative=conds[alt].name if alt is not None else None,
+        not_excluded=ro["not_excluded"], n_needed_euploid=ro["n_needed_euploid"],
+        log10_bf_vs_ruleout=ro["log10_bf_vs_ruleout"],
+        ruleout_alternative=ro["ruleout_alternative"], **sc_cols)
 
 
 def error_row(sample, bam, message):
