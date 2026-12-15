@@ -2,8 +2,8 @@
 
 > **Dedication.** This software is dedicated to Marthe Gautier (1925–2022), who discovered the
 > extra chromosome 21 that causes Down syndrome and who suffered sexism in academia: for
-> decades the discovery was credited to her male colleagues, who had appropriated her research
-> and even gave her a wrong first name and misspelled her last name in scientific papers. She
+> decades the discovery was credited to her male colleagues, who had appropriated her research,
+> gave her a wrong first name and misspelled her last name in scientific papers. She
 > passed away recently, on 30 April 2022. We dedicate this software to her memory and
 > scientific legacy.
 
