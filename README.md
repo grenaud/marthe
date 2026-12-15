@@ -2,8 +2,9 @@
 
 > **Dedication.** This software is dedicated to Marthe Gautier (1925–2022), who discovered the
 > extra chromosome 21 that causes Down syndrome and who suffered sexism in academia: for
-> decades the discovery was credited to others. She passed away recently, on 30 April 2022.
-> We dedicate this software to her memory and scientific legacy.
+> decades the discovery was credited to her male colleagues, who had appropriated her research
+> and even misspelled her name in scientific papers. She passed away recently, on 30 April
+> 2022. We dedicate this software to her memory and scientific legacy.
 
 `marthe.py` returns, for each BAM/CRAM, the posterior probability of every karyotype listed in a
 config file (unaffected female/male, trisomies, sex-chromosome aneuploidies, microdeletions,
