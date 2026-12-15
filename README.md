@@ -869,3 +869,9 @@ pericentromeric bins are slightly under-counted. Whole-genome tracks do not have
   read at their face value: in 9 of 17 real hs37d5 libraries called without a baseline the
   1q21.1 segment (×1.17-×1.85) is called a 1q21.1 duplication (6 of 17 without the screen); all
   such calls carry `small_event_without_baseline`. With a baseline none is.
+
+## Citation and license
+
+Please cite marthe with the metadata in `CITATION.cff` (GitHub shows it under "Cite this
+repository"); the DOI of the archived release will be added here. marthe is released under the
+MIT license (`LICENSE`).
