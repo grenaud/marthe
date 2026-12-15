@@ -5,6 +5,7 @@ type: software
 license: MIT
 repository-code: "https://github.com/grenaud/marthe"
 version: "2.0.0"
+doi: "10.5281/zenodo.25245769"
 authors:
   - family-names: "Miranda Segura"
     given-names: "Ángela"

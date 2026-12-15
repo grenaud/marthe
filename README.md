@@ -873,5 +873,6 @@ pericentromeric bins are slightly under-counted. Whole-genome tracks do not have
 ## Citation and license
 
 Please cite marthe with the metadata in `CITATION.cff` (GitHub shows it under "Cite this
-repository"); the DOI of the archived release will be added here. marthe is released under the
+repository"). The archived release has the DOI
+[10.5281/zenodo.25245769](https://doi.org/10.5281/zenodo.25245769). marthe is released under the
 MIT license (`LICENSE`).
