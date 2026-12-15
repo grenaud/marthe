@@ -144,6 +144,7 @@ Main options:
 | `--screen-z Z` | 5 | robust z threshold of the bin and region screens (must be > 2) |
 | `--screen-delta D` | 0.10 | region screen: never exclude a region within D (log ratio) of a dosage some karyotype explains |
 | `--bin-screen-delta D` | 0.40 | bin screen: never exclude a bin within D (log ratio, ×0.67-×1.49) of its segment's level |
+| `--cnv-flag-mb MB` | 8 | output only: flag `unexplained_cnv` (column `unexplained_cnv_mb`) for a stretch of contiguous bins removed by the screen that holds at least MB Mb of *mappable* sequence (8 Mb: 3 or more bins of the shipped bundles, about 10 Mb of euchromatin) at a coverage ratio ≤ ×0.75 or ≥ ×1.25; `0`: off (column `-`) |
 
 **Centromere bins.** By default `call` leaves out the bins that lie inside the `acen`
 cytoband span of their chromosome (`Build.centromere`; 15 bins in the hs37d5 bundle, 16 in
@@ -261,6 +262,12 @@ cannot tell which). Without a baseline (`--no-baseline`, or builds without one: 
 reproducible build artefacts of single small regions look exactly like microdeletion or
 microduplication syndromes (hs37d5 1q21.1 reads ×1.17-×1.85 in 16 of our 17 real libraries);
 such calls carry `small_event_without_baseline`.
+The screen also removes a genuine copy-number change that no karyotype of the set fits, and
+the call then ignores it. For example, the interstitial 5p deletion of NA16595 (46,XX,
+del(5)(p15.2p14.2), 15.4 Mb) is excluded as four bins at ×0.53-×0.67, because the catalogue's
+cri du chat karyotypes are terminal, and the sample is called `unaffectedfemale` with posterior
+1. Such large excluded stretches are reported, output only, by the flag `unexplained_cnv`, the
+column `unexplained_cnv_mb` and a warning on stderr (see *Outputs* and `--cnv-flag-mb`).
 
 **Counts cache.** Counting fragments is the slow part of `call`; inference takes a few
 seconds. `--save-counts DIR` stores the per-sample counts (strata × bins, the filter statistics,
@@ -372,6 +379,31 @@ Fragment rules:
       karyotypes of the set explain, but no single karyotype explains together (for example a
       trisomy 21 plus a whole arm at ×0.5). At least one of them is an artefact that the screen
       cannot identify; the call may be the wrong one of the two. At most 4 regions listed.
+    * `unexplained_cnv:<chrom>:<start>-<end>(<ratio>)` (output only, appended after every
+      other flag; largest first, at most 3; also a warning on stderr): a large stretch of
+      contiguous bins that the screen removed, at a coverage ratio that looks like a
+      copy-number change. **Inspect it**: no karyotype of the set fits it (for example an
+      interstitial deletion or duplication, or a terminal one whose breakpoint is not in
+      the catalogue), so the call was made without it and says nothing about it. The
+      excluded bins (`bin_excluded`) and regions (`region_excluded`, `segment_heterogeneous`)
+      are merged into stretches of consecutive model bins of one chromosome. The bins left
+      out by design (centromere bands, acrocentric short arms, masked regions) do not break a
+      stretch. A loss next to a gain makes two stretches. The ratio is the
+      expected-fragment-weighted mean of the screen's own ratios (a bin against its segment's
+      level, a region against the euploid fit). A stretch is flagged when its bins hold at
+      least `--cnv-flag-mb` Mb of mappable sequence (default 8, i.e. 3 or more bins of the
+      shipped bundles, about 10 Mb of euchromatin) and its ratio is ≤ ×0.75 or ≥ ×1.25,
+      that is, at least a single-copy change in half the cells. The span is measured in
+      mappable sequence because bins next to heterochromatin are long but no richer in data
+      (hg38 16:38.4-50.1M: 11.7 Mb, 3.0 Mb mappable). Smaller stretches and those closer to
+      ×1 are the usual reference and GC biases: hg38 16q11.2 at ×1.6-×3.2 over 2 bins, 19p at
+      ×0.90 (hg38, T2T) and 7q11.2 at ×1.15 in real libraries. Over the 112 existing calls of
+      our real libraries (hs37d5, hg38, T2T), the flag fires only for NA16595
+      (`unexplained_cnv:5:7600000-22910000(0.604)`). Low-level mosaic changes (< 50 % of
+      cells) and stretches of 1-2 bins are not flagged. Whether a change is caught also
+      depends on the screen excluding it in the first place. A deletion that spans less than
+      half of a bin is usually not excluded. A whole arm or chromosome is called as the
+      karyotype that fits it, not flagged.
   * `small_event_without_baseline`: no baseline correction was used and the call changes less
     than 1 % of the autosomal expected fragments (a microdeletion/duplication syndrome or a
     small segment). Without a baseline, reproducible reference/build artefacts of such regions
@@ -389,8 +421,8 @@ Fragment rules:
     a 47,XX,+21 library at about 2,200 fragments: called euploid with posterior 0.96 while the
     data favor `Down_f` 36:1). Comparing `n_needed_euploid` with `N`, next to
     `log10_bf_vs_ruleout`, tells the two cases apart (see `n_needed_euploid` below).
-  * The last six columns are output only. They change no call, posterior, other column or
-    other flag, and are appended after `qc_flags`:
+  * The six columns after `qc_flags` are output only. They change no call, posterior, other
+    column or other flag:
     * `log10_bf_vs_second`: log10 Bayes factor of the call against `bf_alternative`, with the
       karyotype prior removed. `bf_alternative` is the karyotype with the highest posterior
       among those not equivalent to the call (equivalent: identical dosage on every bin used,
@@ -448,8 +480,13 @@ Fragment rules:
       A negative value means the data favor that aneuploidy over the euploid call (e.g. −1.56
       against `Down_f`: 36:1 for trisomy 21). The value is ≥ log10 20 exactly when nothing is
       left in `not_excluded`. It is 0 for an equivalent (untestable) karyotype.
+  * `unexplained_cnv_mb` (output only, the last column, after those six; it changes no call,
+    posterior, other column or other flag): the total mappable Mb of the
+    stretches flagged `unexplained_cnv` (all of them, not only the 3 listed). It is `0`
+    when there are none, `-` without a screen (`--no-screen`) or with `--cnv-flag-mb 0`,
+    and NA for `no_fragments`.
   * `status`: `ok`; `no_fragments` when no fragment was kept (no call is made, the call
-    columns and the six output-only columns above are NA, the karyotype table holds the prior,
+    columns and the seven output-only columns above are NA, the karyotype table holds the prior,
     see `dropped_reasons`); or the error for a BAM that failed (including a worker process
     killed, e.g. out of memory). The other
     BAMs are still processed and the exit code is 1. Invalid options or unwritable output
@@ -694,7 +731,15 @@ trisomic chromosome's bins at ×0.3; the exact (Poisson-enumerated) exclusion ra
 region-aware χ² (calibrated under σ_c, flags a single-bin outlier); ω_r alignment on the
 kept regions; the stratum totals of the kept bins; bounded influence of the robust scales;
 few-region switch-off; the output columns, flags (`mosaic_level_call` on a whole arm at ×0.7,
-`excluded_chromosome_scale`) and the CLI options. A brute-force check of design §7c compares the
+`excluded_chromosome_scale`) and the CLI options. `test_cnvflag.py` covers the output-only flag
+`unexplained_cnv`: the stretch logic (adjacency across the bins left out by design, a loss next
+to a gain, chromosome ends, bridging of bins without expected fragments, ratios, mappable span)
+and the thresholds; on the same synthetic genome, an interstitial loss (2 bins at ×0.5) and gain
+(×1.5) and a sub-arm segment at ×0.5 that no karyotype fits are flagged while the call stays
+euploid, a euploid sample and a trisomy with one ×5 bin are not, `--cnv-flag-mb` (threshold,
+0 = off), `--no-screen` and `no_fragments`; and, against the unmodified code
+(`$MARTHE_ORIG_CODE`, default the production code), byte-identical `.marthe.tsv` and
+`.bins.tsv` and every old summary column and flag unchanged. A brute-force check of design §7c compares the
 exact (quadrature) Bayes factor of the artefact mixture model with the screen's (drop the
 region): they agree to 1e-6 relative, and the trisomy's evidence is uncapped (this identity
 holds by construction far from the band edges; the tail-rate tests above cover the edges).
@@ -805,6 +850,14 @@ pericentromeric bins are slightly under-counted. Whole-genome tracks do not have
   that different single karyotypes explain (e.g. two arms at ×0.5) can wreck a co-occurring
   trisomy call; they are flagged (`multiple_dosage_changes`), not removed. Above 25 % flagged
   bins or a third of the regions the screen does nothing (overflow flags), as without it.
+* Copy-number changes outside the catalogue are not called. An interstitial deletion or
+  duplication, or a terminal one with another breakpoint, is either excluded by the screen
+  (then the call ignores it) or absorbed by the closest karyotype. For example, NA16595
+  (interstitial 15.4 Mb 5p deletion; the catalogue's cri du chat karyotypes are terminal) is
+  called `unaffectedfemale` with posterior 1. Large excluded stretches are only reported
+  (`unexplained_cnv`, output only; ≥ 8 Mb mappable at ≤ ×0.75 or ≥ ×1.25). Smaller or mosaic
+  ones are not flagged, and a change that the screen does not exclude is reported at most as
+  `region_outlier`.
 * Region deviations between the euploid band and the most mosaic level of the karyotype set
   (about ×1.105-×1.13 and ×0.83-×0.905 at depth: a trisomy in 20-26 % of cells, or a
   satellite-adjacent region at ×0.85) are excluded, while slightly smaller ones (×1.07) are

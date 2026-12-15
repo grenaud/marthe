@@ -9,7 +9,9 @@ Files written per run (PREFIX given by ``--out``):
   the prior-free log10 BF of the call against its best non-equivalent alternative and, for a
   euploid call, the rule-out of the common aneuploidies (not_excluded: those the observed
   evidence does not exclude; n_needed_euploid: the depth at which all of them would be
-  excluded in expectation; log10_bf_vs_ruleout / ruleout_alternative: the weakest of them).
+  excluded in expectation; log10_bf_vs_ruleout / ruleout_alternative: the weakest of them) and
+  unexplained_cnv_mb (Mb of large excluded stretches that look like a copy-number change no
+  karyotype of the set fits; flag unexplained_cnv).
 * ``PREFIX.bins.tsv``     (``--bins``) observed and expected fragments per bin under the MAP
   karyotype and under the unaffected karyotype of the same sex.
 * ``PREFIX.<sample>.png`` (``--plot``) observed/expected per bin and the posterior of the top
@@ -35,7 +37,8 @@ SUMMARY_COLUMNS = ("sample", "bam", "status", "build", "call", "posterior", "cal
                    "screen_excluded_frac", "screen_sigma", "screen_phi", "N_excluded_screen",
                    "baseline", "chi2", "chi2_df", "chi2_p", "dropped_fragments", "dropped_reasons",
                    "qc_flags", "log10_bf_vs_second", "bf_alternative", "not_excluded",
-                   "n_needed_euploid", "log10_bf_vs_ruleout", "ruleout_alternative")
+                   "n_needed_euploid", "log10_bf_vs_ruleout", "ruleout_alternative",
+                   "unexplained_cnv_mb")
 SIGMA_FLAG_P = 0.95   # flag chromosome_scale_noise when P(sigma_c >= 0.035) exceeds this
 REGION_Z_FLAG = 4.0   # flag region_outlier:<region> when a region's standardised residual
                       # under the call (model._region_diagnostics) exceeds this in size
@@ -49,6 +52,7 @@ BIN_COLUMNS = ("sample", "chrom", "start", "end", "mappable", "observed", "expec
 SCREEN_REGION_FLAG_MAX = 8    # region_excluded flags listed (largest expected mass first)
 SCREEN_BIN_FLAG_MAX = 5       # bin_excluded flags listed
 SCREEN_MULTIPLE_FLAG_MAX = 4  # regions listed in multiple_dosage_changes
+CNV_FLAG_MAX = 3              # unexplained_cnv flags listed (largest span first)
 SMALL_EVENT_FRAC = 0.01       # small_event_without_baseline: the call changes less than this
 #                               share of the expected autosomal fragments (and no baseline)
 MOSAIC_FLAG_P = 0.5           # mosaic_level_call: P(c > 0 | call) above this ...
@@ -370,6 +374,37 @@ def excluded_chromosome_scale(scr, frac=0.5):
             ratio = float((scr.region_mu[ex] * scr.region_ratio[ex]).sum()) / mex
             out.append("excluded_chromosome_scale:%s(%.3g)" % (c, ratio))
     return out
+
+
+def unexplained_cnv_flags(segments):
+    """unexplained_cnv:<chrom>:<start>-<end>(<ratio>) of the first CNV_FLAG_MAX stretches of
+    screen.unexplained_cnv (largest span first)."""
+    return ["unexplained_cnv:%s:%d-%d(%.3g)" % (s["chrom"], s["start"], s["end"], s["ratio"])
+            for s in segments[:CNV_FLAG_MAX]]
+
+
+def unexplained_cnv(scr, labels, bins, min_mb=None):
+    """Output-only check for a large copy-number change that no karyotype of the set fits and
+    the screen therefore removed (e.g. an interstitial deletion when the catalogue's version of
+    the syndrome is terminal): (flags, unexplained_cnv_mb, segments).
+
+    ``scr`` the sample's screen.ScreenResult (None: screen off), ``labels`` (B,) its region
+    label of every model bin, ``bins`` the model bins table, ``min_mb`` the span threshold in
+    Mb of mappable sequence (--cnv-flag-mb; None: screen.CNV_FLAG_MB; 0: off).  The excluded
+    stretches (screen.excluded_segments) whose bins hold >= min_mb Mb of mappable sequence and
+    whose pooled coverage ratio is <= screen.CNV_FLAG_LOSS or >= screen.CNV_FLAG_GAIN
+    (screen.unexplained_cnv) are reported, largest first: the flags (at most CNV_FLAG_MAX) and
+    their summed mappable Mb (2 decimals; 0 if none).  unexplained_cnv_mb is '-' (no flag)
+    without a screen or with the check off.  Nothing else is changed: the call was made
+    without the excluded bins."""
+    from . import screen as screen_mod
+    min_mb = screen_mod.CNV_FLAG_MB if min_mb is None else float(min_mb)
+    if scr is None or min_mb <= 0:
+        return [], "-", []
+    segs = screen_mod.excluded_segments(scr, labels, bins["chrom"], bins["start"], bins["end"],
+                                        bins.get("mappable"))
+    hit = screen_mod.unexplained_cnv(segs, min_mb)
+    return unexplained_cnv_flags(hit), round(sum(s["span"] for s in hit) / 1e6, 2), hit
 
 
 def small_event_without_baseline(res, conds, D, bin_mass, auto, baseline):

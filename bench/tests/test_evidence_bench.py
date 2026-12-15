@@ -614,8 +614,10 @@ def test_wg_legacy_prior_outputs_byte_identical_to_unmodified_code(tmp_path):
 
 
 def _strip_flag(q, flag="euploid_not_established"):
-    """A qc_flags value without the rule-out flag ('-' if nothing is left)."""
-    return ",".join(f for f in q.split(",") if f != flag) or "-"
+    """A qc_flags value without the rule-out flag and the output-only unexplained_cnv flags
+    ('-' if nothing is left)."""
+    return ",".join(f for f in q.split(",")
+                    if f != flag and not f.startswith("unexplained_cnv:")) or "-"
 
 
 def test_criterion_incomplete_when_a_required_real_dataset_is_missing(monkeypatch):

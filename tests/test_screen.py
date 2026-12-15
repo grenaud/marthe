@@ -720,7 +720,8 @@ def test_cli_no_screen_and_validation(env, S, tmp_path):
     _, b = _write(env, S0, [sc], tmp_path, "b", ["--no-screen"])
     assert a[".marthe.tsv"] == b[".marthe.tsv"]
     skip = {"screen_excluded_bins", "screen_excluded_regions", "screen_excluded_frac",
-            "screen_sigma", "screen_phi", "N_excluded_screen"}
+            "screen_sigma", "screen_phi", "N_excluded_screen",
+            "unexplained_cnv_mb"}       # screen columns ('-' with --no-screen)
     assert {k: v for k, v in a[".summary.tsv"][0].items() if k not in skip} == \
         {k: v for k, v in b[".summary.tsv"][0].items() if k not in skip}
     # --no-screen with an artefact: exactly model.infer on every bin (the pre-screen path)

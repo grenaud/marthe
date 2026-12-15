@@ -40,8 +40,9 @@ RULEOUT_COLUMNS = ("not_excluded", "n_needed_euploid", "log10_bf_vs_ruleout",
 
 def summary_matches_old(old, new, flag="euploid_not_established"):
     """True if the summary.tsv text ``new`` (this code) equals ``old`` (a code without the
-    rule-out columns) in every old column, the qc_flags compared without ``flag``; a summary
-    that already has the new columns is compared whole."""
+    rule-out columns) in every old column, the qc_flags compared without ``flag`` and the
+    output-only unexplained_cnv flags (test_cnvflag.py); a summary that already has the new
+    columns is compared whole."""
     a = old.rstrip("\n").split("\n")
     b = new.rstrip("\n").split("\n")
     ha, hb = a[0].split("\t"), b[0].split("\t")
@@ -53,7 +54,8 @@ def summary_matches_old(old, new, flag="euploid_not_established"):
     for la, lb in zip(a[1:], b[1:]):
         fb = lb.split("\t")[:len(ha)]
         if q is not None and q < len(fb):
-            fb[q] = ",".join(f for f in fb[q].split(",") if f != flag) or "-"
+            fb[q] = ",".join(f for f in fb[q].split(",")
+                             if f != flag and not f.startswith("unexplained_cnv:")) or "-"
         if la.split("\t") != fb:
             return False
     return True
@@ -493,7 +495,8 @@ def test_summary_row_new_columns_and_flag(g):
     assert {c: row.get(c) for c in old} == {c: row0.get(c) for c in old}
     q = [f for f in row["qc_flags"].split(",") if f != "euploid_not_established"]
     assert (",".join(q) or "-") == row0["qc_flags"]
-    assert output.SUMMARY_COLUMNS[-len(NEW_COLUMNS):] == NEW_COLUMNS
+    # the rule-out columns, then unexplained_cnv_mb (tests/test_cnvflag.py) appended after them
+    assert output.SUMMARY_COLUMNS[-len(NEW_COLUMNS) - 1:-1] == NEW_COLUMNS
 
 
 # ------------------------------------------------------------------------------------------------
@@ -623,12 +626,20 @@ def test_existing_outputs_identical_to_unmodified_code(env, low_bams, tmp_path):
             outs[tag]["head"] = fh.readline().rstrip("\n").split("\t")
     a, b = outs["orig"], outs["dev"]
     assert a[".marthe.tsv"] == b[".marthe.tsv"] and a[".bins.tsv"] == b[".bins.tsv"]
-    assert b["head"] == a["head"] + list(NEW_COLUMNS)
+    # the output-only columns appended since: the rule-out ones (unless the unmodified code
+    # already has them) and unexplained_cnv_mb (tests/test_cnvflag.py)
+    later = list(NEW_COLUMNS) + ["unexplained_cnv_mb"]
+    extra = b["head"][len(a["head"]):]
+    assert b["head"] == a["head"] + extra and extra == later[len(later) - len(extra):]
+    assert "unexplained_cnv_mb" in extra
+    has_ruleout = "not_excluded" in a["head"]
     assert len(a["summary"]) == len(b["summary"]) == 4
     flagged = 0
     for ra, rb in zip(a["summary"], b["summary"]):
         q = rb["qc_flags"].split(",")
         flagged += "euploid_not_established" in q
-        rb = dict(rb, qc_flags=",".join(f for f in q if f != "euploid_not_established") or "-")
+        q = [f for f in q if not f.startswith("unexplained_cnv:")
+             and (has_ruleout or f != "euploid_not_established")]
+        rb = dict(rb, qc_flags=",".join(q) or "-")
         assert {c: ra[c] for c in a["head"]} == {c: rb[c] for c in a["head"]}
     assert flagged >= 1

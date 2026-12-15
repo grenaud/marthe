@@ -65,6 +65,12 @@ BIN_MAX_FRAC = 0.25        # bin stage overflow: more flagged candidate bins -> 
 BIN_MIN_EXPECTED = 20.0    # bin stage scale: bins with m_b above this
 BIN_MIN_SCALE_BINS = 50    # ... at least this many of them, else stage A is skipped
 MIN_REGIONS = 20           # fewer autosomal regions: no screen (as MIN_DISPERSION_REGIONS)
+# unexplained copy-number change (output only; excluded_segments / unexplained_cnv)
+CNV_FLAG_MB = 8.0          # flag excluded stretches holding >= this many Mb of MAPPABLE sequence
+#                            (--cnv-flag-mb): 3 or more bins of the shipped bundles (2.9-3.2 Mb
+#                            mappable each, 84 % of their length), i.e. ~10 Mb of euchromatin
+CNV_FLAG_LOSS = 0.75       # ... whose pooled ratio is <= this or >= CNV_FLAG_GAIN: at least a
+CNV_FLAG_GAIN = 1.25       # single-copy change in half the cells (c = 0.5, the largest mixture)
 CHI2_MED = 0.4549364231195724      # median of chi^2_1
 _BISECT_STEPS = 60
 _SIGMA2_MAX = 4.0
@@ -423,3 +429,92 @@ def autosomal_region_count(labels, chrom) -> int:
     nonauto = np.zeros(labs.size, dtype=bool)
     np.logical_or.at(nonauto, ridx, ~autosomal_mask(chrom))
     return int((~nonauto).sum())
+
+
+# ------------------------------------------------------------------------------------------------
+# excluded stretches (output only)
+# ------------------------------------------------------------------------------------------------
+
+def excluded_segments(scr, labels, chrom, start, end, mappable=None):
+    """Contiguous stretches of excluded autosomal bins (output only: nothing here changes the
+    screen, the data the model uses or any call).
+
+    ``scr`` a ScreenResult, ``labels`` (B,) its region label of every model bin, ``chrom``,
+    ``start``, ``end``, ``mappable`` (B,) the model bins in genome order (mappable: their
+    mappable bases; None: their length).  Every excluded bin belongs to one
+    excluded *unit*: itself (stage A) or its region (stage B, segment_heterogeneous), with the
+    unit's coverage ratio as the screen reports it (bin: against its segment's level; region:
+    against the euploid fit; the bin_excluded / region_excluded values).  A stretch is a
+    maximal run of consecutive model bins of one chromosome that are all excluded, whose units
+    all lie on the same side of 1 (a loss next to a gain is two stretches), bridging only
+    non-excluded bins with no expected fragments (no information).  Consecutive model bins
+    are adjacent: the bins the model leaves out by design (centromere bands, acrocentric short
+    arms, masked regions) are not model bins and never break a stretch, but their length is not
+    counted.  Units without a finite ratio (a heterogeneous segment without a region stage)
+    belong to no stretch.
+
+    Returns a list of dict(chrom, start, end (bp, first and last bin), length (bp: summed
+    length of the stretch's bins), span (bp: their summed mappable bases), ratio
+    (expected-fragment-weighted mean of the units' ratios, as excluded_chromosome_scale), mu
+    (expected fragments), n_bins), largest span first.  The span is measured in mappable
+    sequence because bins next to heterochromatin are long but hold no more mappable sequence
+    than the others (hg38 16:38.4-50.1M, 11.7 Mb, 3.0 Mb mappable)."""
+    if scr is None or not np.any(~scr.keep_bins):
+        return []
+    labels = np.asarray(labels)
+    chrom = np.asarray(chrom).astype(str)
+    start = np.asarray(start, dtype=np.int64)
+    end = np.asarray(end, dtype=np.int64)
+    mapp = end - start if mappable is None else np.asarray(mappable, dtype=np.int64)
+    mu = np.asarray(scr.bin_mu, dtype=float)
+    B = mu.size
+    ratio = np.full(B, np.nan)
+    ex_lab = scr.region_labels[scr.region_excluded]
+    rex = np.isin(labels, ex_lab)
+    if rex.any():
+        r_of = np.searchsorted(scr.region_labels, labels[rex])
+        ratio[rex] = np.asarray(scr.region_ratio, dtype=float)[r_of]
+    bex = np.asarray(scr.bin_excluded, dtype=bool)
+    ratio[bex] = np.asarray(scr.bin_ratio, dtype=float)[bex]     # stage A wins (screen_status)
+    ex = (bex | rex) & np.asarray(scr.auto_bins, dtype=bool) & np.isfinite(ratio) & (ratio > 0)
+    side = np.sign(np.log(np.where(ex, ratio, 1.0)))
+    out, cur = [], None
+
+    def close(run):
+        idx = np.asarray(run)
+        w = mu[idx]
+        r = float((w * ratio[idx]).sum() / w.sum()) if w.sum() > 0 else float(np.mean(ratio[idx]))
+        out.append(dict(chrom=chrom[idx[0]], start=int(start[idx[0]]), end=int(end[idx[-1]]),
+                        length=int((end[idx] - start[idx]).sum()), span=int(mapp[idx].sum()),
+                        ratio=r, mu=float(w.sum()), n_bins=int(idx.size)))
+    for b in range(B):
+        if cur is not None and chrom[b] != chrom[cur[-1]]:
+            close(cur)
+            cur = None
+        if ex[b] and side[b] != 0:
+            if cur is not None and side[b] != side[cur[-1]]:
+                close(cur)
+                cur = None
+            cur = [b] if cur is None else cur + [b]
+        elif cur is not None and not (mu[b] <= 0 and not (bex[b] or rex[b])):
+            close(cur)
+            cur = None
+    if cur is not None:
+        close(cur)
+    out.sort(key=lambda d: (-d["span"], d["chrom"], d["start"]))
+    return out
+
+
+def unexplained_cnv(segments, min_mb=CNV_FLAG_MB, loss=CNV_FLAG_LOSS, gain=CNV_FLAG_GAIN):
+    """The excluded stretches (excluded_segments) that look like an unexplained copy-number
+    change: span (mappable) >= ``min_mb`` Mb and pooled ratio <= ``loss`` or >= ``gain``.
+    ``min_mb`` <= 0: none (the check is off).  Largest span first.
+
+    The ratio band leaves out what the screen also excludes but is not a copy-number change
+    of the catalogue's scale: residual reference/GC biases of 5-17 % (hg38 pericentromeric
+    x0.83-x0.89, GC-rich 19p at x0.90, 7q11.2 at x1.15 in real libraries), i.e. anything
+    closer to 1 than a single-copy change in half the cells."""
+    if not min_mb or min_mb <= 0:
+        return []
+    return [s for s in segments if s["span"] >= min_mb * 1e6
+            and (s["ratio"] <= loss or s["ratio"] >= gain)]

@@ -313,6 +313,34 @@ wmed = weighted lower median; χ²₁,med = 0.454936.
   expected mass: a low-level mosaic beyond c ≤ 0.5 or a tetrasomy would look like this),
   `dispersion_off_after_screen`, `mosaic_level_call`. Summary columns `screen_excluded_bins`,
   `screen_excluded_regions`, `screen_excluded_frac`, `screen_sigma`, `screen_phi`, `N_excluded_screen`.
+- **Unexplained copy-number change** (output only, 2026-12; `screen.excluded_segments`,
+  `screen.unexplained_cnv`, `output.unexplained_cnv`, CLI `--cnv-flag-mb`). The screen also removes a
+  genuine change that no karyotype fits: NA16595 (46,XX,del(5)(p15.2p14.2), interstitial 15.4 Mb; the
+  catalogue's cri du chat karyotypes are terminal) lost 5:7.6-22.9M (4 bins, ×0.53-×0.67) to stage A and
+  was called `unaffectedfemale` at posterior 1 with only `bin_excluded` flags. After the screen, the
+  excluded units (stage-A bins with their ratio to the segment level; excluded regions, including
+  heterogeneous segments, with their ratio to the euploid fit) are merged into stretches: maximal runs
+  of consecutive autosomal model bins of one chromosome, all excluded, all on the same side of 1
+  (non-excluded bins with μ_b = 0 are bridged; units with a non-finite ratio break the run). Model bins
+  are adjacent across the bins left out by design (acen bands, acrocentric p arms, masks), which never
+  break a run. Ratio = Σ μ_b x_b / Σ μ_b, as for `excluded_chromosome_scale`. Span = the bins' summed
+  *mappable* bases: bins are equal-mappable (2.9-3.2 Mb, 84 % of their length in the shipped
+  bundles), and those next to heterochromatin are long without carrying more data (hg38
+  16:38.4-50.1M, 11.7 Mb long, 3.0 Mb mappable). Flagged (`unexplained_cnv:C:s-e(x)`, ≤ 3, largest first,
+  appended after every other flag; summary column `unexplained_cnv_mb` = summed mappable Mb of all
+  flagged stretches, last column; stderr warning) iff span ≥ 8 Mb (CNV_FLAG_MB: 3 or more bins, ≈ 10 Mb
+  of euchromatin) and x ≤ 0.75 or ≥ 1.25 (CNV_FLAG_LOSS/GAIN: at least a single-copy change in half the
+  cells, c = 0.5 the largest mixture of the grid). The excluded units already deviate by > Z sd, so
+  the band only separates copy-number-scale changes from residual reference/GC biases (5-17 %).
+  Survey (work/dev/cnvflag/survey_cnv.py: the screen re-run without inference on the saved counts of
+  the 112 existing CLI calls of xbuild_all, brewery_calls and the present-day genomes, every screen
+  exclusion and flag reproduced): only NA16595 fires. The nearest non-firing stretches are 19p at
+  ×0.90 (HGDP00545 hg38/T2T, 16 Mb mappable), 7q11.2 at ×1.15 (cth842 hs37d5, 8.5 Mb) and hg38
+  16q11.2 at ×1.7-×3.2 (3 libraries, 2 bins, 5.9 Mb). A 10 Mb *length* threshold with the same band would flag
+  16q11.2 in 5 calls (1-2 bins, 11.5-19.5 Mb long); 5 Mb mappable flags it in 3; 10 Mb length with a
+  ratio floor of only ×0.905/×1.105 (|log x| > Δ, the region floor) flags 7 calls (also 19p, 7q11.2); the band
+  ×0.8/×1.2 gives the same result as ×0.75/×1.25. Nothing else changes: calls, posteriors and every other
+  column and flag are identical.
 - Cost: 0.02 s CPU per sample, 0.06-0.13 s when bins or regions are excluded (the column subset
   of the (strata × bins) arrays); calls ≈ 20-40 s either way on the shared server. Not covered: X/Y (needs sex-aware
   references), explainable whole-arm artefacts (still inflate σ_c; such calls carry

@@ -1365,6 +1365,20 @@ def write_call_outputs(args, bundle, setup, counts, results, errors):
                                                setup.baseline_path):
             q = srows[-1].get("qc_flags") or "-"
             srows[-1]["qc_flags"] = ("" if q == "-" else q + ",") + "small_event_without_baseline"
+        if res.N > 0:                   # output only: unexplained_cnv (appended last)
+            cf, mb, segs = output.unexplained_cnv(
+                res.screen, setup.screen_labels, setup.bins,
+                getattr(args, "cnv_flag_mb", screen_mod.CNV_FLAG_MB))
+            srows[-1]["unexplained_cnv_mb"] = mb
+            if cf:
+                q = srows[-1].get("qc_flags") or "-"
+                srows[-1]["qc_flags"] = ("" if q == "-" else q + ",") + ",".join(cf)
+                warn("%s: the screen removed %s: a copy-number change that no karyotype of the "
+                     "set fits (e.g. an interstitial deletion or duplication); the call (%s) "
+                     "ignores it. Inspect it (flag unexplained_cnv)"
+                     % (names[i], "; ".join("%s:%.1f-%.1f Mb at x%.2f" % (
+                         g["chrom"], g["start"] / 1e6, g["end"] / 1e6, g["ratio"])
+                         for g in segs), setup.conds[res.map_index].name))
         if args.bins:
             brows += output.bin_rows(names[i], setup.bins, r["n_b"], r["exp_call"], r["exp_ref"],
                                      r["z"], r["exp_uniform"], setup.D[res.map_index],
@@ -1608,6 +1622,13 @@ def build_parser():
     c.add_argument("--bin-screen-delta", type=float, default=screen_mod.DELTA_BIN, metavar="D",
                    help="bin screen: never exclude a bin within D (log ratio) of its segment's "
                    "level (default %(default)g)")
+    c.add_argument("--cnv-flag-mb", type=float, default=screen_mod.CNV_FLAG_MB, metavar="MB",
+                   help="output only: flag unexplained_cnv (summary column unexplained_cnv_mb) "
+                   "for a stretch of contiguous bins removed by the screen that holds at least "
+                   "MB Mb of mappable sequence at a coverage ratio <= %g or >= %g: a "
+                   "copy-number change no karyotype of the set fits, which the call ignores "
+                   "(default %%(default)g; 0: off)" % (screen_mod.CNV_FLAG_LOSS,
+                                                      screen_mod.CNV_FLAG_GAIN))
     c.add_argument("--rule-out", type=_names, default=None, metavar="NAME[,NAME...]|none",
                    help="common aneuploidies a euploid call is checked against (summary columns "
                    "not_excluded, log10_bf_vs_ruleout, ruleout_alternative, n_needed_euploid, "
@@ -1767,6 +1788,8 @@ def validate_args(args):
              "--screen-delta must be in [0, 1] (use --no-screen to switch the screen off)")
         need(math.isfinite(args.bin_screen_delta) and 0 <= args.bin_screen_delta <= 2,
              "--bin-screen-delta must be in [0, 2] (use --no-bin-screen to switch it off)")
+        need(math.isfinite(args.cnv_flag_mb) and args.cnv_flag_mb >= 0,
+             "--cnv-flag-mb must be a finite number >= 0 (0 switches the check off)")
     if args.cmd == "dump":
         check_stream_args(args)
     if args.cmd == "prepare" and args.out:
