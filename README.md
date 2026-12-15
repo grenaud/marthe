@@ -63,6 +63,11 @@ usable fragment length.
 
 ## 2. `prepare`: the reference bundle (once per reference and config)
 
+Ready-made bundles for hs37d5, GRCh38 and T2T-CHM13v2.0, each with its baseline, are archived at
+https://doi.org/10.5281/zenodo.25254250 (about 225 MB each). Download the `.npz`, `.json` and
+`.baseline.npz` of a build into one directory and pass `--bundle DIR/<name>`; you can then skip
+GenMap and `prepare`.
+
     python3 marthe.py prepare --ref $REF --genmap genmap_out -t 8 [--out bundles/hs37d5]
 
 This writes `BUNDLE.npz` and `BUNDLE.json`. The bundle holds the bins, the strata, `M` for
@@ -260,7 +265,7 @@ What the screen cannot do: an artefact whose region totals look exactly like a c
 that event by counts alone; such calls carry `mosaic_level_call` when they need a mosaic level,
 and a sample with two or more such deviations that no single karyotype of the set explains
 together carries `multiple_dosage_changes` (at least one of them is an artefact, the screen
-cannot tell which). Without a baseline (`--no-baseline`, or builds without one: hg38, T2T)
+cannot tell which). Without a baseline (`--no-baseline`, or a bundle without one)
 reproducible build artefacts of single small regions look exactly like microdeletion or
 microduplication syndromes (hs37d5 1q21.1 reads ×1.17-×1.85 in 16 of our 17 real libraries);
 such calls carry `small_event_without_baseline`.
