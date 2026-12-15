@@ -307,13 +307,15 @@ sex, kind, config class, incidence) and per draw the log prior used, `marginal_l
 
     rescore.py [OUT ...] [-o DIR] [--policies all|grid|gridX|NAME ...] [--real REAL.evid.npz ...]
                [--require-real DATASET ...] [--soft-truth LIB ...] [--compare OUT/bench.tsv]
+               [--incidences config|sidecar|CONFIG] [--incidence NAME=Q ...]
     evid_cli.py --bundle BUNDLE -o REAL.evid.npz [--baseline FILE|--no-baseline|--baseline-dir DIR]
                 COUNTS ...
 
 `rescore.py` recomputes every draw's posterior under karyotype prior policies (`S<s>`:
-sex-chromosome conditions at s × incidence, `equal`: `marthe.py call --sex-prior equal`; the
-priors are rebuilt with `config.recompute_priors` from the stored incidences, arm conditions
-included) × εY weights (`weq` or `w1,1,1,0.1` ...), exactly as `model.infer` (log prior +
+sex-chromosome conditions at s × incidence × P0(sex), `equal`: `marthe.py call --sex-prior
+equal`; the priors are rebuilt with the CURRENT `config.recompute_priors`, arm conditions
+included, from the incidences of `--incidences`: by default those of the karyotype config of the
+sidecar's run as it is now, see below) × εY weights (`weq` or `w1,1,1,0.1` ...), exactly as `model.infer` (log prior +
 marginal, normalised, MAP), maps the MAP karyotype to the harness label as the marthe rows
 (`methods.marthe_label_stats`), and writes `metrics.tsv` (report.py metrics), `criterion.tsv`
 and `rescore.md` (ranked pre-registered criterion of every policy against the reference D =
@@ -325,7 +327,7 @@ default" in rescore.md); D stays the reference of the pre-registered comparison,
 must still be made under D (marthe_evid and evid_cli.py pin it). Default grid: S ∈ {1, 3, 10, 30, 100}, equal × εY
 weights {equal, 1,1,1,0.3, 1,1,1,0.1, 1,1,1,0, 1,1,0.3,0.03}. X-aneuploidy family (`gridX`,
 `marthe.py call --x-aneuploidy-scale S --epsY-prior-noY W`): `SX<s>` (only klinefelter, Turner,
-XXX at s × incidence, s ∈ {1, 3, 10}) × `wnoY<w>` (εY weights w for the karyotypes without a Y,
+XXX at s × incidence × P0(sex), s ∈ {1, 3, 10}) × `wnoY<w>` (εY weights w for the karyotypes without a Y,
 equal for those with one; w ∈ {1,1,1,1, 1,1,1,0.1, 1,1,1,0, 1,1,0.3,0}); `SX1_wnoY1,1,1,1` = D.
 The per-karyotype re-weighting is exact: logsumexp_y(L[k, y] + log w_{k,y}) for every karyotype
 whose weights are not equal, the stored marginal otherwise. "Has a Y" / "X aneuploidy" come
@@ -361,6 +363,24 @@ policy (stored prior = config prior, equal εY weights): re-scoring a sidecar ma
 `--epsY-prior-noY` ≠ equal call options (spec `marthe_args` or evid_cli options after `--`), or
 one made with the current `call` defaults outside marthe_evid / evid_cli, is an error, because
 its prior or marginal carries that run's policy.
+
+**Prior fix of 2026-12-15 and incidences.** Since 2026-12-15 an M/F condition's incidence is
+read as per birth of its sex, so its prior is incidence × P0(sex) (before: the incidence itself,
+twice its share of births); and the 1q21.1 deletion incidence is 2.9e-4 (was 4.6e-8). Re-scoring
+picks up both: the policy priors are always rebuilt by the current `config.recompute_priors`
+(only the marginal likelihoods come from the sidecar), and `--incidences config` (default) takes
+every incidence but the arm events' (which keep the stored `--arm-prior`) from the run's
+karyotype config as it is now (`--config` of the sidecar's `marthe_args`, else
+`data/homo_sapiens.cfg`; every sidecar karyotype must be in it with the same class and sex).
+`--incidences sidecar` uses the stored incidences (those of the run), `--incidences CONFIG` another
+config, `--incidence NAME=Q` overrides one condition (autosomal: NAME without `_m`/`_f`).
+`rescore.md` / `real_safety.md` state the source, every incidence that differs from the stored
+one and how the sidecars' stored priors were built. The check that a sidecar was made under D
+(`check_default_sidecar`, `stored_prior_construction`) accepts the stored log prior when it is
+the S1 rebuild from the stored incidences under the corrected or the pre-fix construction
+(`config.recompute_priors(..., per_sex=False)`). For pre-fix sidecars (all sidecars made before
+2026-12-15) or changed incidences, D re-scored no longer reproduces the stored marthe_evid rows,
+so `--compare` reports differences; that is expected.
 
 ### 5c. Rule-out columns from sidecars (`ruleout.py`)
 

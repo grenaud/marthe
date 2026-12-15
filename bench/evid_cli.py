@@ -9,7 +9,10 @@ library goes through the code path of ``marthe.py call --from-counts`` (marthe.s
 the call options, marthe.infer_counts, as the benchmark's marthe adapter: methods.Marthe), with
 the evidence split of the inference.  The call options start with the legacy prior options
 (marthe.LEGACY_PRIOR_ARGS, as method marthe_evid): the sidecar holds the inference under the
-reference policy D of rescore.py, not under the current CLI default prior (SX10_wnoY1,1,0.3,0); the sidecar can then be re-scored with
+reference policy D of rescore.py (with the priors of this code: since 2026-12-15 an M/F
+condition at incidence x P(sex)), not under the current CLI default prior (SX10_wnoY1,1,0.3,0);
+sidecars made before that fix stay valid for rescore.py, which rebuilds every prior with the
+current code and incidences (its --incidences); the sidecar can then be re-scored with
 ``rescore.py --real OUT.evid.npz`` (SAFETY (b) of the criterion) or as a normal EVID input.
 Draw identifiers: dataset (--dataset, default 'real'), source = case = the sample name stored
 in the counts file, N = its fragments, rep = 0, seed = 0, truth = --truth label (harness labels,

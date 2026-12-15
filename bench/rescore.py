@@ -3,7 +3,8 @@
 
     rescore.py [EVID ...] [-o OUTDIR] [--policies all|grid|gridX|default|NAME ...] [--show NAME ...]
                [--real SIDECAR ...] [--require-real DATASET ...] [--soft-truth LIB ...]
-               [--compare BENCH_TSV] [--rows]
+               [--compare BENCH_TSV] [--rows] [--incidences config|sidecar|CONFIG]
+               [--incidence NAME=Q ...]
 
 EVID: evidence sidecars (*.evid.npz of method marthe_evid, run_bench.py) or directories searched
 recursively for them.  A sidecar holds, for every draw, the marginal log likelihood of every
@@ -11,8 +12,9 @@ karyotype split by epsY grid value, L[k, y] (model.infer evidence split: exact p
 log prior used, and every karyotype's prior class, incidence and harness label.  A policy is
 
 * a karyotype prior: ``S<s>`` = config.recompute_priors(conds, "incidence", s) (sex-chromosome
-  conditions at s x incidence; S1 = the config's priors) or ``equal`` (recompute_priors
-  "equal": every sex-chromosome karyotype 1/(2+n)); arm conditions follow as in the CLI;
+  conditions at s x incidence x P0(sex); S1 = the config's priors) or ``equal``
+  (recompute_priors "equal": every sex-chromosome karyotype 1/(2+n)); arm conditions follow as
+  in the CLI;
 * epsY prior weights: ``weq`` (equal: the default) or ``w<w1>,<w2>,...`` (normalised; 0 drops
   that epsY value),
 
@@ -25,7 +27,8 @@ X-aneuploidy family (``marthe.py call --x-aneuploidy-scale / --epsY-prior-noY``)
 
 * prior ``SX<s>`` = config.recompute_priors(conds, "incidence", 1, x_scale=s): only the X
   aneuploidies (sex-chromosome conditions changing X and nothing else: klinefelter, Turner,
-  XXX; not Jacobs or XXYY) at s x incidence, taken from the unaffected karyotype of their sex;
+  XXX; not Jacobs or XXYY) at s x incidence x P0(sex), taken from the unaffected karyotype of
+  their sex;
 * weights ``wnoY<w1>,...``: per-karyotype epsY weights, ``w`` (normalised) for the karyotypes
   WITHOUT a Y chromosome (no Y copy in their dosage: unaffectedfemale, Turner, XXX, every _f
   condition), equal weights for those with a Y;
@@ -66,6 +69,24 @@ Ranked by verdict (pass, incomplete, reference, FAIL), then by gain.
 
 Without EVID (only --real): the real-library table only (real_safety.tsv / real_safety.md /
 real_calls.tsv: every policy's flips against D with posteriors, and every call).
+
+Incidences and the prior fix of 2026-12-15.  A policy's priors are rebuilt from per-karyotype
+incidences (config.recompute_priors), and only the marginal likelihoods are taken from the
+sidecar, so re-scoring follows the CURRENT prior code: since 2026-12-15 an M/F condition's
+prior is incidence x P0(sex) (its incidence is per birth of its sex; before, it was the
+incidence itself), whatever the sidecar's age.  The incidences come from ``--incidences``:
+``config`` (default) = the karyotype config of the sidecar's run as it is NOW (--config of its
+marthe_args, else data/homo_sapiens.cfg of this code; every sidecar karyotype but the arm
+events must be in it with the same class and sex), so a changed config incidence (e.g. the
+1q21.1 deletion, 4.6e-8 -> 2.9e-4 on 2026-12-15) is picked up; ``sidecar`` = the incidences
+stored in the sidecar (cond_incidence: those of the run); or the path of another config.
+``--incidence NAME=Q`` (repeatable) overrides one config condition (NAME without _m/_f for an
+autosomal one).  Arm events keep the stored --arm-prior.  rescore.md lists the incidences that
+differ from the stored ones.  The stored log prior (check_default_sidecar) is checked against
+the S1 rebuild from the STORED incidences under either construction (stored_prior_construction:
+'corrected', or 'pre-fix' for sidecars made before 2026-12-15); with pre-fix sidecars or changed
+incidences the reference D no longer reproduces the inference's own calls (--compare then
+reports differences, as expected).
 """
 import argparse
 import glob
@@ -248,8 +269,7 @@ def _copies_from_config(ev):
         name, sex = str(name), str(ev["cond_sex"][i])
         cop = base[sex]
         if str(ev["cond_role"][i]) == "sexchrom":
-            if name not in sexc or sexc[name][1] != sex or \
-                    sexc[name][0] != float(ev["cond_incidence"][i]):
+            if name not in sexc or sexc[name][1] != sex:
                 raise ValueError("sidecar karyotype %s is not the sex-chromosome condition of "
                                  "config %s" % (name, path))
             cop = sexc[name][2]
@@ -289,16 +309,18 @@ def sex_info(ev):
     return out
 
 
-def conditions_of(ev):
+def conditions_of(ev, incidences=None):
     """config.Condition objects of a sidecar's karyotypes, for config.recompute_priors; their
     prior classes are checked against the stored ones.  Sex-chromosome conditions carry
     placeholder whole-chromosome changes of X / Y (from sex_info; the coordinates are not
-    used) so that config.is_x_aneuploidy works on them; the others none."""
+    used) so that config.is_x_aneuploidy works on them; the others none.  ``incidences`` (K,):
+    the incidences to use (default: the stored cond_incidence)."""
     conds = []
     info = None
+    inc_all = np.asarray(ev["cond_incidence"] if incidences is None else incidences, dtype=float)
     for i, name in enumerate(ev["cond_name"]):
         cls = str(ev["cond_cls"][i]) or None
-        inc = float(ev["cond_incidence"][i])
+        inc = float(inc_all[i])
         changes = []
         if cls in ("M", "F"):
             info = info or sex_info(ev)
@@ -319,24 +341,139 @@ def conditions_of(ev):
     return conds
 
 
+# Incidences of the policy priors (module docstring; main: --incidences / --incidence):
+# source 'config' (the karyotype config of the sidecar's run as it is now), 'sidecar' (the
+# stored cond_incidence) or a config path; override {config condition name: incidence}.
+INCIDENCES = {"source": "config", "override": {}}
 _PRIOR_CACHE = {}
+_CFG_CACHE = {}
+
+
+def set_incidences(source="config", override=None):
+    """Set the incidence source of the policy priors: 'config' (default), 'sidecar' or a config
+    path, and per-condition overrides {name: incidence} (autosomal: name without _m/_f)."""
+    if source not in ("config", "sidecar") and not os.path.exists(source):
+        raise ValueError("--incidences %r: not 'config', 'sidecar' or an existing config" % source)
+    for k, q in dict(override or {}).items():
+        if not (np.isfinite(q) and 0.0 <= q <= 1.0):
+            raise ValueError("--incidence %s=%r: not a probability" % (k, q))
+    INCIDENCES.update(source=source, override=dict(override or {}))
+    _PRIOR_CACHE.clear()
+
+
+def _config_table(path):
+    """{karyotype name: (class '' / a / M / F, sex, incidence)} of a karyotype config as
+    parse_config names them: unaffectedfemale / unaffectedmale at the header's sex fractions,
+    an autosomal condition as <name>_m and <name>_f."""
+    key = (path, os.path.getmtime(path))
+    if key not in _CFG_CACHE:
+        header, raws = config.read_config(path)
+        h = dict(header)
+        h.setdefault("unaffectedfemale", (["X", "X"], 0.5))
+        h.setdefault("unaffectedmale", (["X", "Y"], 0.5))
+        frac = config._sex_fractions(h)
+        t = {"unaffectedfemale": ("", "F", frac["F"]), "unaffectedmale": ("", "M", frac["M"])}
+        for r in raws:
+            if r.cls == "a":
+                t[r.name + "_m"] = ("a", "M", r.incidence)
+                t[r.name + "_f"] = ("a", "F", r.incidence)
+            else:
+                t[r.name] = (r.cls, r.cls, r.incidence)
+        _CFG_CACHE[key] = t
+    return _CFG_CACHE[key]
+
+
+def incidences_of(ev):
+    """(K,) incidences of a sidecar's karyotypes for the policy priors (INCIDENCES): the stored
+    ones (source 'sidecar'), or those of the config (source 'config': the run's config as it is
+    now; or a config path) for every karyotype but the arm events, which keep the stored
+    --arm-prior; then the overrides.  ValueError if a karyotype is not in the config with the
+    same class and sex, or an override names no karyotype."""
+    stored = np.asarray(ev["cond_incidence"], dtype=float)
+    src, ov = INCIDENCES["source"], INCIDENCES["override"]
+    if src == "sidecar" and not ov:
+        return stored
+    names = [str(n) for n in ev["cond_name"]]
+    kind = np.asarray(ev["cond_kind"]).astype(str)
+    cls = np.asarray(ev["cond_cls"]).astype(str)
+    sex = np.asarray(ev["cond_sex"]).astype(str)
+    out = stored.copy()
+    if src != "sidecar":
+        path = _sidecar_config(ev) if src == "config" else src
+        table = _config_table(path)
+        for i, n in enumerate(names):
+            if kind[i] == "arm":
+                continue
+            t = table.get(n)
+            if t is None or t[0] != cls[i] or t[1] != sex[i]:
+                raise ValueError("sidecar karyotype %s (class %r, sex %s) is not in config %s; "
+                                 "re-score with --incidences sidecar or the run's config"
+                                 % (n, cls[i], sex[i], path))
+            out[i] = t[2]
+    for name, q in ov.items():
+        idx = [i for i, n in enumerate(names) if kind[i] != "arm" and
+               (n == name or (cls[i] == "a" and n in (name + "_m", name + "_f")))]
+        if not idx:
+            raise ValueError("--incidence %s: no such karyotype in the sidecar" % name)
+        out[idx] = q
+    return out
+
+
+def incidence_changes(evs):
+    """Sorted (karyotype, stored incidence, incidence used) of every karyotype of the sidecars
+    whose incidence for the policy priors differs from the stored one."""
+    ch = set()
+    for ev in evs:
+        new = incidences_of(ev)
+        old = np.asarray(ev["cond_incidence"], dtype=float)
+        for i in np.flatnonzero(~((new == old) | (np.isnan(new) & np.isnan(old)))):
+            ch.add((str(ev["cond_name"][i]), float(old[i]), float(new[i])))
+    return sorted(ch)
+
+
+def _log_prior(ev, prior, scale, x_scale, inc, per_sex=True):
+    key = (tuple(ev["cond_name"]), tuple(inc), prior, scale, x_scale, per_sex)
+    if key not in _PRIOR_CACHE:
+        conds = conditions_of(ev, inc)
+        if x_scale == 1.0:
+            conds = config.recompute_priors(conds, prior, scale, per_sex=per_sex)
+        else:
+            conds = config.recompute_priors(conds, prior, scale, x_scale, per_sex=per_sex)
+        _PRIOR_CACHE[key] = config.log_priors(conds)
+    return _PRIOR_CACHE[key]
 
 
 def policy_log_prior(ev, pol):
-    """Log prior vector (K,) of a policy for a sidecar's karyotypes (as Setup.log_prior)."""
-    key = (tuple(ev["cond_name"]), tuple(ev["cond_incidence"]), pol.prior, pol.scale,
-           getattr(pol, "x_scale", 1.0))
-    if key not in _PRIOR_CACHE:
-        xs = getattr(pol, "x_scale", 1.0)
-        if xs != 1.0 and np.all(sex_info(ev)["copies"][1] < 0):
-            raise ValueError("policy %s: the sidecar's karyotypes have no chromosome-X bins, so "
-                             "the X aneuploidies cannot be found" % pol.name)
-        if xs == 1.0:
-            conds = config.recompute_priors(conditions_of(ev), pol.prior, pol.scale)
-        else:
-            conds = config.recompute_priors(conditions_of(ev), pol.prior, pol.scale, xs)
-        _PRIOR_CACHE[key] = config.log_priors(conds)
-    return _PRIOR_CACHE[key]
+    """Log prior vector (K,) of a policy for a sidecar's karyotypes (as Setup.log_prior of the
+    current code), from the incidences of incidences_of (INCIDENCES)."""
+    xs = getattr(pol, "x_scale", 1.0)
+    if xs != 1.0 and np.all(sex_info(ev)["copies"][1] < 0):
+        raise ValueError("policy %s: the sidecar's karyotypes have no chromosome-X bins, so "
+                         "the X aneuploidies cannot be found" % pol.name)
+    return _log_prior(ev, pol.prior, pol.scale, xs, incidences_of(ev))
+
+
+def stored_prior_construction(ev):
+    """How the stored log prior of a sidecar's draws (inferred under D) was built from its
+    stored incidences: 'corrected' (the current code: M/F conditions at incidence x P0(sex)),
+    'pre-fix' (before 2026-12-15: M/F conditions at their incidence; config.recompute_priors
+    per_sex=False), or None (no draw with evidence).  ValueError if neither reproduces it bit
+    for bit."""
+    ok = np.flatnonzero(np.asarray(ev["status"]) == "ok")
+    if ok.size == 0:
+        return None
+    inc = np.asarray(ev["cond_incidence"], dtype=float)
+    worst = 0.0
+    for name, per_sex in (("corrected", True), ("pre-fix", False)):
+        lp = _log_prior(ev, "incidence", 1.0, 1.0, inc, per_sex)
+        if all(np.array_equal(lp, ev["log_prior"][i]) for i in ok):
+            return name
+        worst = max(worst, max(float(np.nanmax(np.abs(lp - ev["log_prior"][i]))) for i in ok))
+    raise ValueError(
+        "sidecar: its log prior is not the default (config) prior of its stored incidences, "
+        "corrected or pre-fix (max diff %g); re-scoring needs sidecars made with the legacy "
+        "default policy D, %s (marthe args: %r)"
+        % (worst, _LEGACY_HINT, str(ev.get("marthe_args", ""))))
 
 
 def _reweighted(L, weights):
@@ -388,7 +525,9 @@ def posterior(log_prior, marg):
 def check_default_sidecar(ev):
     """ValueError unless the draws of a sidecar were inferred under the reference policy D (the
     legacy CLI default, not the current one; method marthe_evid and evid_cli.py pin it): the
-    stored log prior is the config's (the S1 rebuild, bit for bit) and the epsY weights are
+    stored log prior is the config's (the S1 rebuild from the stored incidences, bit for bit,
+    under the corrected or the pre-fix construction: stored_prior_construction; the policy
+    priors of the re-scoring are always the corrected ones) and the epsY weights are
     equal with evidence at every epsY value.  Re-scoring needs both: ``weq`` uses the stored
     marginal_loglik (which carries the run's own epsY weights) and other weights need L_epsY at
     every grid value (an --epsY-prior run leaves NaN where its weight is 0).  Sidecars made
@@ -397,14 +536,7 @@ def check_default_sidecar(ev):
     if ok.size == 0:
         return
     args = str(ev.get("marthe_args", ""))
-    lp = policy_log_prior(ev, Policy(DEFAULT_NAME))
-    for i in ok:
-        if not np.array_equal(lp, ev["log_prior"][i]):
-            raise ValueError(
-                "sidecar draw %d: its log prior is not the default (config) prior (max diff %g); "
-                "re-scoring needs sidecars made with the legacy default policy D, %s (marthe "
-                "args: %r)"
-                % (i, np.nanmax(np.abs(lp - ev["log_prior"][i])), _LEGACY_HINT, args))
+    stored_prior_construction(ev)
     Y = ev["epsY_lp"].shape[1]
     eq = np.log(np.ones(Y) / Y)
     if not all(np.array_equal(ev["epsY_lp"][i], eq) for i in ok) or \
@@ -698,7 +830,7 @@ REAL_CALL_COLS = ["policy", "dataset", "library", "source", "truth", "soft", "ca
                   "correct", "posterior_of_call", "posterior_truth", "N"]
 
 
-def write_real_tables(out, real, pols, paths, required=()):
+def write_real_tables(out, real, pols, paths, required=(), prov=()):
     """real_safety.tsv (every flip of every policy against D), real_calls.tsv (every real
     library's call under every policy) and real_safety.md (per policy: number of flips, hard /
     soft, with the libraries, builds and posteriors; D's own wrong calls).  Returns the md
@@ -722,7 +854,7 @@ def write_real_tables(out, real, pols, paths, required=()):
     n_lib = sum(int(np.asarray(ev["status"]).size) for ev in real)
     d_wrong = [c for c in calls if c["policy"] == DEFAULT_NAME and c["truth"] not in ("", "NA")
                and not c["correct"]]
-    md = ["# Real-library SAFETY (b)", "",
+    md = ["# Real-library SAFETY (b)", ""] + list(prov) + [
           "%d real sidecars (%s), %d libraries; truth = evid_cli --truth labels; soft truth: %s. "
           "A flip: D calls the library correctly (MAP harness label == truth), P does not "
           "(without truth: D euploid, P aneuploid). Flip format: library@dataset: D call -> P "
@@ -751,6 +883,38 @@ def write_real_tables(out, real, pols, paths, required=()):
     with open(os.path.join(out, "real_safety.md"), "w") as fh:
         fh.write("\n".join(md) + "\n")
     return md
+
+
+def _prior_changed(evs):
+    """True if the re-scoring's D prior differs from the stored one of some sidecar (pre-fix
+    sidecars or changed incidences)."""
+    return any(stored_prior_construction(ev) == "pre-fix" for ev in evs) or \
+        bool(incidence_changes(evs))
+
+
+def provenance_lines(evs, source, override):
+    """rescore.md lines: incidence source, incidences that differ from the stored ones, and
+    the construction of the sidecars' stored priors."""
+    ch = incidence_changes(evs)
+    cons = {}
+    for ev in evs:
+        c = stored_prior_construction(ev)
+        if c:
+            cons[c] = cons.get(c, 0) + 1
+    out = ["Priors: current code (M/F conditions at incidence x P0(sex)); incidences from %s%s."
+           % ({"config": "the config of each sidecar's run as it is now",
+               "sidecar": "the sidecars"}.get(source, "config %s" % source),
+              (", overridden: " + ", ".join("%s=%g" % kv for kv in sorted(override.items())))
+              if override else ""),
+           "Incidences differing from the stored ones: %s." % (
+               ", ".join("%s %g -> %g" % c for c in ch) if ch else "none"),
+           "Stored (inference) priors of the sidecars: %s." % (
+               ", ".join("%d %s" % (n, c) for c, n in sorted(cons.items())) or "-"), ""]
+    if cons.get("pre-fix") or ch:
+        out[-1:] = ["**The reference D re-scored here is not the prior the draws were inferred "
+                    "under (pre-fix sidecars or changed incidences): its calls can differ from "
+                    "the stored marthe_evid rows.**", ""]
+    return out
 
 
 def main(argv=None):
@@ -786,8 +950,27 @@ def main(argv=None):
                     help="method of the --compare rows (default: marthe_evid if present, else "
                     "marthe)")
     ap.add_argument("--rows", action="store_true", help="also write every rescored row")
+    ap.add_argument("--incidences", default="config", metavar="config|sidecar|CONFIG",
+                    help="incidences of the policy priors: 'config' (default: the karyotype "
+                    "config of each sidecar's run as it is now, --config of its marthe_args else "
+                    "data/homo_sapiens.cfg), 'sidecar' (those stored in the sidecar, i.e. of the "
+                    "run) or the path of a config")
+    ap.add_argument("--incidence", action="append", default=[], metavar="NAME=Q",
+                    help="override the incidence of config condition NAME (autosomal: without "
+                    "_m/_f) with Q; repeatable")
     a = ap.parse_args(argv)
     SOFT_TRUTH = tuple(a.soft_truth)
+    over = {}
+    for t in a.incidence:
+        k, _, v = t.partition("=")
+        try:
+            over[k] = float(v)
+        except ValueError:
+            ap.error("--incidence %r: expected NAME=Q" % t)
+    try:
+        set_incidences(a.incidences, over)
+    except ValueError as exc:
+        ap.error(str(exc))
     paths = find_sidecars(a.evid)
     if a.evid and not paths:
         ap.error("no *.evid.npz found")
@@ -806,13 +989,15 @@ def main(argv=None):
     real = [RB.read_evidence(p) for p in real_paths]
     real_md = []
     if real:
-        real_md = write_real_tables(out, real, pols, real_paths, a.require_real)
+        real_md = write_real_tables(out, real, pols, real_paths, a.require_real,
+                                    provenance_lines(real, a.incidences, over))
     if not paths:
         print("\n".join(real_md))
         sys.stderr.write("wrote %s/{real_safety.md,real_safety.tsv,real_calls.tsv}\n" % out)
         return 0
     evs = [RB.read_evidence(p) for p in paths]
     d = frame(rescore(evs, pols))
+    prov = provenance_lines(evs + real, a.incidences, over)
     mt = Rp.metrics(d)
     mt.to_csv(os.path.join(out, "metrics.tsv"), sep="\t", index=False, float_format="%.4g")
     if a.rows:
@@ -826,7 +1011,7 @@ def main(argv=None):
           "marthe.py call; the current default is %s)." % (
               len(paths), sum(ev["status"].size for ev in evs),
               sum(int((ev["status"] == "ok").sum()) for ev in evs), len(pols), DEFAULT_NAME,
-              CLI_DEFAULT_NAME), "",
+              CLI_DEFAULT_NAME), ""] + prov + [
           "## Pre-registered criterion (P vs D)", "",
           "SAFETY (a): per dataset x N, euploid-truth draws with an aneuploid MAP call <= D + 1. "
           "SAFETY (b): real libraries (n/a without --real). GAIN: mean accuracy over aneuploid "
@@ -851,11 +1036,14 @@ def main(argv=None):
         md += ["", "Reference policy D (legacy default) vs `%s` %s rows: %d draws compared, "
                "%d differ%s" % (a.compare, cm, n, len(bad),
                                 (": " + "; ".join(map(str, bad[:5]))) if bad else ".")]
+        if _prior_changed(evs):
+            md += ["(Differences are expected: the priors of this re-scoring are not those of "
+                   "the inference, see above.)"]
     md += ["", "Cells: `acc% (conf% / conf-acc%)` as in summary.md (marthe rows re-scored)."]
     md += summary_tables(mt, show)
     with open(os.path.join(out, "rescore.md"), "w") as fh:
         fh.write("\n".join(md) + "\n")
-    print("\n".join(md[:len(crit) + 14]))
+    print("\n".join(md[:len(crit) + 14 + len(prov)]))
     sys.stderr.write("wrote %s/{rescore.md,criterion.tsv,metrics.tsv}\n" % out)
     return 0
 

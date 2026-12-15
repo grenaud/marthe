@@ -186,8 +186,9 @@ def _norm_baseline(ds, s, path):
 
 def legacy_prior_args():
     """``marthe.py call`` options of the legacy default prior (marthe.LEGACY_PRIOR_ARGS: the
-    config's incidences, equal epsY weights for every karyotype), the policy D that rescore.py
-    re-scores evidence sidecars from."""
+    config's incidences with X-aneuploidy scale 1, equal epsY weights for every karyotype; with
+    the per-sex M/F prior scaling of the current code since 2026-12-15), the policy D that
+    rescore.py re-scores evidence sidecars from."""
     import marthe
     return list(marthe.LEGACY_PRIOR_ARGS)
 

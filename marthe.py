@@ -394,8 +394,11 @@ def model_bin_set(bundle, build, args):
 # (klinefelter, Turner, XXX) at 10 x incidence and epsY weights 1,1,0.3,0 for the karyotypes
 # without a Y.  --x-aneuploidy-scale has no fixed default: None resolves to
 # DEFAULT_X_ANEUPLOIDY_SCALE with the incidence prior at --sex-aneuploidy-scale 1 (the only
-# combination it applies to) and to 1 otherwise.  LEGACY_PRIOR_ARGS reproduce the earlier
-# default (the config's incidences, equal epsY weights for every karyotype) bit for bit.
+# combination it applies to) and to 1 otherwise.  LEGACY_PRIOR_ARGS give the earlier default
+# POLICY (the config's incidences with X-aneuploidy scale 1, equal epsY weights for every
+# karyotype) with the corrected per-sex scaling of 2026-12-15 (an M/F condition's incidence is
+# per birth of its sex: prior incidence x P(sex); before, its prior was the incidence itself),
+# so they reproduce earlier outputs bit for bit only for configs without M/F conditions.
 DEFAULT_X_ANEUPLOIDY_SCALE = 10.0
 DEFAULT_EPSY_PRIOR_NOY = (1.0, 1.0, 0.3, 0.0)
 LEGACY_PRIOR_ARGS = ("--x-aneuploidy-scale", "1", "--epsY-prior-noY", "1,1,1,1")
@@ -1563,7 +1566,8 @@ def build_parser():
                    "estimate instead of integrating over a grid")
     c.add_argument("--sex-prior", choices=config.SEX_PRIORS, default="incidence",
                    help="karyotype prior of the sex-chromosome karyotypes. incidence (default): "
-                   "the config's birth incidences (the X aneuploidies then get --x-aneuploidy-scale, "
+                   "the config's incidences (per birth of the condition's sex) x P(sex) (the X "
+                   "aneuploidies then get --x-aneuploidy-scale, "
                    "default 10 with --sex-aneuploidy-scale 1). equal: unaffectedfemale, unaffectedmale and "
                    "every sex-chromosome condition (class M/F) get the same mass 1/(2+n) "
                    "(n = number of M/F conditions), so P(sex) = (1+n_sex)/(2+n); autosomal and "
@@ -1571,9 +1575,10 @@ def build_parser():
                    "of their sex")
     c.add_argument("--sex-aneuploidy-scale", type=float, default=1.0, metavar="S",
                    help="with --sex-prior incidence: multiply the prior of every sex-chromosome "
-                   "condition (class M/F) by S >= 1, taken from the unaffected karyotype of its "
-                   "sex (P(sex) unchanged; error if that leaves it no mass); default 1 = the "
-                   "config's incidences (then the X aneuploidies get --x-aneuploidy-scale)")
+                   "condition (class M/F; incidence x P(sex)) by S >= 1, taken from the "
+                   "unaffected karyotype of its sex (P(sex) unchanged; error if that leaves it no "
+                   "mass); default 1 = the config's incidences (then the X aneuploidies get "
+                   "--x-aneuploidy-scale)")
     c.add_argument("--epsY-prior", type=_weights, default=None, metavar="W1,W2,...",
                    help="prior weights of the Y-stray grid epsY = %s (normalised; >= 0, a 0 "
                    "drops the value; default: equal weights; the karyotypes without a Y get "
@@ -1837,7 +1842,10 @@ def euploid_fit(sc, S, bundle, ref, cache=None, sex=None):
 # does not change when the call defaults of --sex-prior, --sex-aneuploidy-scale, --epsY-prior,
 # --x-aneuploidy-scale or --epsY-prior-noY change (they did: X-aneuploidy scale 10, noY epsY
 # weights 1,1,0.3,0), and existing baselines stay valid.  Explicit values: None would now mean
-# the call defaults for the last two.
+# the call defaults for the last two.  (The 2026-12-15 per-sex correction of the M/F condition
+# priors and the new 1q21.1 deletion incidence do change this prior; they can only change which
+# training library is called euploid without --sex (logged by the learner), not the fit of a
+# used library, whose expectation is that of the unaffected karyotype of its sex: euploid_fit.)
 BASELINE_PRIOR = dict(sex_prior="incidence", sex_aneuploidy_scale=1.0, epsY_prior=None,
                       x_aneuploidy_scale=1.0,
                       epsY_prior_noY=[1.0] * len(model.DEFAULT_GRIDS["epsY"]))

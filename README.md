@@ -129,10 +129,10 @@ Main options:
 | `--target`, `--level` | 3e6, auto | genome subset at high coverage |
 | `--contamination C` | grid | fix the mixture fraction to an external estimate |
 | `--sex-prior incidence\|equal` | incidence | prior of the sex-chromosome karyotypes (see *Karyotype priors* below) |
-| `--sex-aneuploidy-scale S` | 1 | with `--sex-prior incidence`: sex-chromosome conditions at S × incidence (S ≥ 1) |
+| `--sex-aneuploidy-scale S` | 1 | with `--sex-prior incidence`: sex-chromosome conditions at S × incidence × P(sex) (S ≥ 1) |
 | `--epsY-prior W1,W2,W3,W4` | equal | prior weights of the Y-stray grid εY = 0, 1e-5, 1e-4, 1e-3 (normalised; 0 drops a value) |
 | `--epsY-prior-noY W1,W2,W3,W4` | 1,1,0.3,0 | εY prior weights of the karyotypes without a Y chromosome only (no Y copy in their dosage); legacy: `1,1,1,1` (= `--epsY-prior`) |
-| `--x-aneuploidy-scale S` | 10 (1 with `--sex-prior equal` or `--sex-aneuploidy-scale` ≠ 1) | with `--sex-prior incidence` and `--sex-aneuploidy-scale 1`: only the X aneuploidies (klinefelter, Turner, XXX) at S × incidence; legacy: 1 |
+| `--x-aneuploidy-scale S` | 10 (1 with `--sex-prior equal` or `--sex-aneuploidy-scale` ≠ 1) | with `--sex-prior incidence` and `--sex-aneuploidy-scale 1`: only the X aneuploidies (klinefelter, Turner, XXX) at S × incidence × P(sex); legacy: 1 |
 | `--rule-out NAME[,NAME...]\|none` | `Down,Edwards,Patau,klinefelter,Jacobs,Turner,XXX` | common aneuploidies a euploid call is checked against (summary `not_excluded`, `log10_bf_vs_ruleout`, `ruleout_alternative`, `n_needed_euploid`, flag `euploid_not_established`; excluded: the data favor the call by at least 20:1, the prior removed; see *Outputs*); a name without `_m`/`_f` means both sexes of an autosomal condition; `none`: no check (these columns `-`, no flag); output only |
 | `--bins`, `--plot` | off | per-bin table, PNG per sample |
 | `-t` | 1 | parallel BAMs |
@@ -167,15 +167,21 @@ not in `PREFIX.bins.tsv`. `--keep-centromeres` restores the full bin set, which 
 behaviour before this change.
 
 **Karyotype priors.** The default prior policy (since 2026-12-13) is the config's birth
-incidences (section 6) with the X aneuploidies (klinefelter, Turner, XXX) at 10 × incidence
+incidences × P(sex) (section 6) with the X aneuploidies (klinefelter, Turner, XXX) at 10 × incidence
 (`--x-aneuploidy-scale 10`) and εY prior weights 1,1,0.3,0 for the karyotypes without a Y
 (`--epsY-prior-noY 1,1,0.3,0`). It is the policy `SX10_wnoY1,1,0.3,0` chosen by the
 pre-registered re-scoring of the full_v1 benchmark (`work/bench/results/full_v1_evid/rescore`:
 mean aneuploid accuracy at ≤ 1e5 reads 44.7 → 53.6 %, no extra euploid false positive, every
-real library and ENA trisomy still called correctly). The earlier (legacy) default, the
-config's incidences with equal εY weights for every karyotype, is exactly
-`--x-aneuploidy-scale 1 --epsY-prior-noY 1,1,1,1` (`marthe.LEGACY_PRIOR_ARGS`; outputs and
-posteriors bit for bit those of the earlier code). `--x-aneuploidy-scale` has no fixed default:
+real library and ENA trisomy still called correctly; these figures predate the prior fix of
+2026-12-15 described below). The earlier (legacy) default policy, the config's incidences with
+equal εY weights for every karyotype, is `--x-aneuploidy-scale 1 --epsY-prior-noY 1,1,1,1`
+(`marthe.LEGACY_PRIOR_ARGS`). Since 2026-12-15 every policy uses the corrected per-sex scaling
+of the sex-chromosome conditions: their incidences (e.g. Klinefelter 1/650) are per birth of
+their sex, so their prior is incidence × P(sex), as for the autosomal conditions; until then
+their prior was the incidence itself (twice their share of births), and the config's 1q21.1
+deletion incidence was 4.6e-8 (now 2.9e-4). The legacy flags therefore reproduce the earlier
+code's outputs only for configs without M/F conditions and with the same incidences; the
+shipped config gives different priors (and possibly calls) than before. `--x-aneuploidy-scale` has no fixed default:
 unset, it is 10 with `--sex-prior incidence --sex-aneuploidy-scale 1` and 1 otherwise, so
 `--sex-prior equal` or `--sex-aneuploidy-scale S` run without error, but with the default noY
 εY weights (add `--epsY-prior-noY 1,1,1,1` for the results of the earlier code with those
@@ -184,17 +190,19 @@ conditions (class `M` or `F`; n_sex those of one sex) and P0(sex) the header's s
 (0.5).
 
 * `--sex-aneuploidy-scale S` (S ≥ 1, with `incidence`): every sex-chromosome condition gets
-  prior incidence × S; P(sex) = P0(sex) stays, so the unaffected karyotype of its sex absorbs the
-  difference. It is an error if that leaves it no prior mass: with the shipped config the
-  unaffected male prior is 0.4989 − 0.002572 S, so S < 194 (193 with the arm scan). A warning
-  is logged when the unaffected karyotype is no longer the most probable karyotype of its sex a
-  priori (shipped config: S > 121, where Klinefelter's S/650 overtakes `unaffectedmale`).
+  prior incidence × S × P0(sex); P(sex) = P0(sex) stays, so the unaffected karyotype of its sex
+  absorbs the difference. It is an error if that leaves it no prior mass: with the shipped
+  config the unaffected male prior is 0.4988 − 0.001286 S, so S < 387.9 (387.6 with the
+  arm scan). A warning is logged when the unaffected karyotype is no longer the most probable
+  karyotype of its sex a priori (shipped config: S > 242, where Klinefelter's S/650 × 0.5
+  overtakes `unaffectedmale`).
 * `--sex-prior equal`: the 2 + n sex-chromosome karyotypes (`unaffectedfemale`,
   `unaffectedmale` and every M/F condition) get the same total prior mass m = 1/(2 + n): every
   M/F condition has prior m, and P(sex) = m (1 + n_sex) (with the shipped config n = 5, m = 1/7,
   P(female) = 3/7, P(male) = 4/7).
 * `--x-aneuploidy-scale S` (S ≥ 1; only with `incidence` and `--sex-aneuploidy-scale 1`;
-  default 10 there): as `--sex-aneuploidy-scale`, but only for the X aneuploidies, i.e. the
+  default 10 there): as `--sex-aneuploidy-scale` (prior incidence × S × P0(sex)), but only for
+  the X aneuploidies, i.e. the
   sex-chromosome conditions whose changes touch X and no other chromosome (shipped config:
   klinefelter, Turner, XXX; not Jacobs or XXYY); decided from the conditions' copy-number
   changes, not their names.
@@ -638,7 +646,10 @@ config's incidences and equal εY weights for every karyotype (`marthe.BASELINE_
 `--x-aneuploidy-scale 1 --epsY-prior-noY 1,1,1,1`), independent of the `call` defaults of
 `--sex-prior`, `--sex-aneuploidy-scale`, `--epsY-prior`, `--x-aneuploidy-scale` and
 `--epsY-prior-noY`: changing those defaults (as on 2026-12-13: X-aneuploidy scale 10, noY εY
-weights 1,1,0.3,0) does not change baseline learning, and existing baselines stay valid.
+weights 1,1,0.3,0) does not change baseline learning, and existing baselines stay valid. (The
+prior fix of 2026-12-15, M/F conditions at incidence × P(sex) and the 1q21.1 deletion at 2.9e-4,
+does change this prior; it can only change which training library without `--sex` is called
+euploid, which `baseline` logs, not the fit of a library it uses.)
 
 Use libraries of the same kind as the samples to be called (sequencing protocol, read length,
 ancient vs modern), and at least ~10. Do not include the samples being tested in the
@@ -690,9 +701,12 @@ Shipped per build in `data/` (sources in `data/README.md`):
     unaffectedmale: X Y 0.5
     Name: a|M|F <region><suffix> [<region><suffix> ...] <incidence>   # comment
 
-* `a` marks an autosomal condition. It is split into `Name_m` and `Name_f` with prior
-  incidence × P(sex). `M` and `F` mark conditions of one sex. The unaffected prior of each
-  sex is its share minus that sex's conditions, as in the old marthe.
+* `a` marks an autosomal condition, with its incidence per birth. It is split into `Name_m`
+  and `Name_f` with prior incidence × P(sex). `M` and `F` mark conditions of one sex, with
+  their incidence per birth of that sex (Klinefelter 1/650 male births): their prior is
+  incidence × P(sex) as well (the old marthe, and this one until 2026-12-15, used the incidence
+  itself, twice the condition's share of births). The unaffected prior of each sex is its share
+  minus that sex's conditions.
 * A suffix of `d` removes one copy and `D` adds one. They can be repeated: `DD` adds two
   copies.
 * A region can be any of these forms:

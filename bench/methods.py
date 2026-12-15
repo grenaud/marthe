@@ -16,7 +16,9 @@ flags (';'-separated).
 * marthe_evid  marthe on the same draw under the legacy prior D (call options
              marthe.LEGACY_PRIOR_ARGS before the spec's: the config's incidences, equal epsY
              weights; the reference policy of rescore.py, the CLI default until 2026-12-13, so
-             its rows equal the marthe rows of runs made before the default change), plus the
+             its rows equal the marthe rows of runs made before the default change and before
+             the per-sex M/F prior fix of 2026-12-15 for configs without M/F conditions only),
+             plus the
              evidence split of the inference (model.infer evidence="epsY+mix": marginal log likelihood of every
              karyotype per epsY grid value and per mixture state, with the log prior used and
              the harness label of every karyotype), written by run_bench.py into a sidecar

@@ -114,15 +114,19 @@ def test_basic_parse_names_sex_split_and_order(tmp_path, build):
     assert [c.is_unaffected for c in conds].count(True) == 2
 
 
-def test_priors_exactly_as_old_code(tmp_path, build):
+def test_priors_incidence_times_sex_fraction(tmp_path, build):
+    """Autosomal conditions at incidence x P(sex) per sex; M/F conditions at incidence x P(their
+    sex) too (incidence per birth of that sex; the old code, and marthe until 2026-12-15, gave
+    them the incidence itself); the unaffected karyotype of each sex keeps the rest."""
     conds = parse(write(tmp_path, BASIC), build)
     d = by_name(conds)
     assert sum(c.prior for c in conds) == pytest.approx(1.0, abs=1e-14)
     assert d["Down_m"].prior == pytest.approx(0.0005, rel=1e-14)
     assert d["Down_f"].prior == pytest.approx(0.0005, rel=1e-14)
-    assert d["klinefelter"].prior == pytest.approx(0.00153846153, rel=1e-14)
-    male_conds = 0.5 * (0.001 + 2e-5 + 6.6e-5) + 0.00153846153 + 3.3e-5 + 2e-5 + 0.001
-    female_conds = 0.5 * (0.001 + 2e-5 + 6.6e-5) + 0.0004 + 0.001
+    assert d["klinefelter"].prior == 0.00153846153 * 0.5
+    assert d["Turner"].prior == 0.0004 * 0.5 and d["Jacobs"].prior == 0.001 * 0.5
+    male_conds = 0.5 * (0.001 + 2e-5 + 6.6e-5) + 0.5 * (0.00153846153 + 3.3e-5 + 2e-5 + 0.001)
+    female_conds = 0.5 * (0.001 + 2e-5 + 6.6e-5) + 0.5 * (0.0004 + 0.001)
     assert d["unaffectedmale"].prior == pytest.approx(0.5 - male_conds, rel=1e-12)
     assert d["unaffectedfemale"].prior == pytest.approx(0.5 - female_conds, rel=1e-12)
     for sex in "FM":
@@ -135,6 +139,9 @@ def test_unaffected_priors_rescaled(tmp_path, build):
     assert sum(c.prior for c in conds) == pytest.approx(1.0, abs=1e-14)
     assert by_name(conds)["Down_f"].prior == pytest.approx(0.001 * 0.75)
     assert sum(c.prior for c in conds if c.sex == "F") == pytest.approx(0.75)
+    # M/F conditions are scaled by the (rescaled) fraction of their own sex
+    assert by_name(conds)["Turner"].prior == pytest.approx(0.0004 * 0.75, rel=1e-15)
+    assert by_name(conds)["klinefelter"].prior == pytest.approx(0.00153846153 * 0.25, rel=1e-15)
 
 
 def test_header_optional_and_any_order(tmp_path, build):

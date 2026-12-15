@@ -2,8 +2,9 @@
 
 The whole-genome tests use the project's bundle and sources (skipped when missing) and the
 frozen full_v1 results (work/bench/results/full_v1): marthe_evid on the same draws reproduces
-the frozen marthe rows, and rescore.py with the default policy reproduces them again from the
-sidecar."""
+the frozen marthe rows (draws, marginal likelihoods; since the prior fix of 2026-12-15 the
+frozen posteriors are those of the pre-fix prior, which the sidecar's marginals reproduce), and
+rescore.py with the default policy reproduces the new rows from the sidecar."""
 import json
 import os
 import subprocess
@@ -248,15 +249,73 @@ def evid_run(tmp_path_factory):
     return dict(out=out, rows=rows, sidecars=side)
 
 
+# the frozen full_v1 rows were inferred before the 2026-12-15 prior fix: M/F conditions at their
+# incidence (per_sex=False) and the 1q21.1 deletion at 4.6e-8
+PRE_FIX_1Q21DEL = 4.6e-8
+PRIOR_COLS = ("call", "raw_call", "correct", "correct_sex", "confident", "posterior_of_call",
+              "posterior_truth")
+PRIOR_FLAGS = ("map", "p_map", "p_male", "log10bf")   # posterior-dependent fields of 'flags'
+
+
+def _flags(s, prior_dependent=False):
+    """'flags' of a bench row as a dict, without (default) or with only its posterior-dependent
+    fields (PRIOR_FLAGS; log10bf: against the runner-up, which the posterior picks)."""
+    d = dict(x.split("=", 1) if "=" in x else (x, "") for x in s.split(";"))
+    return {k: v for k, v in d.items() if (k in PRIOR_FLAGS) == prior_dependent}
+
+
+def _pre_fix_rescore(ev, i=0):
+    """(call, raw_call, confident, posterior_of_call, posterior_truth) of draw i of a sidecar
+    under the pre-fix legacy prior D (the inference of the frozen rows)."""
+    import methods as Me
+    inc = np.asarray(ev["cond_incidence"], float).copy()
+    names = [str(n) for n in ev["cond_name"]]
+    for suf in ("_m", "_f"):
+        inc[names.index("1q21_1_deletion" + suf)] = PRE_FIX_1Q21DEL
+    lp = RS._log_prior(ev, "incidence", 1.0, 1.0, inc, per_sex=False)
+    _, post, k = RS.posterior(lp, ev["marginal_loglik"][i])
+    truth = str(ev["truth"][i])
+    lab, p_lab, p_truth = Me.marthe_label_stats(post, k, np.asarray(ev["cond_label"]).astype(str),
+                                                truth)
+    return lab, names[k], RB._fmt(p_lab >= Me.MARTHE_CONF), RB._fmt(p_lab), RB._fmt(p_truth)
+
+
+def _pre_fix_flags(ev, i=0):
+    """map / p_map / p_male fields of 'flags' of draw i under the pre-fix legacy prior D."""
+    inc = np.asarray(ev["cond_incidence"], float).copy()
+    names = [str(n) for n in ev["cond_name"]]
+    for suf in ("_m", "_f"):
+        inc[names.index("1q21_1_deletion" + suf)] = PRE_FIX_1Q21DEL
+    lp = RS._log_prior(ev, "incidence", 1.0, 1.0, inc, per_sex=False)
+    _, post, k = RS.posterior(lp, ev["marginal_loglik"][i])
+    male = np.asarray(ev["cond_sex"]).astype(str) == "M"
+    return {"map": names[k], "p_map": "%.4g" % post[k], "p_male": "%.4g" % post[male].sum()}
+
+
 def test_marthe_evid_rows_equal_frozen_marthe_rows(evid_run):
+    """Same draws as the frozen rows (every column but the prior-dependent ones); the
+    prior-dependent ones are those of the new sidecar's marginals under the pre-fix prior."""
     frozen = {(r["dataset"], r["case"], r["N"], r["rep"]): r for r in _frozen_rows()}
     assert len(evid_run["rows"]) == 3
     for r in evid_run["rows"]:
         assert r["method"] == "marthe_evid"
         f = frozen[(r["dataset"], r["case"], r["N"], r["rep"])]
         for k in RB.COLUMNS:
-            if k != "method":
+            if k == "flags":
+                assert _flags(r[k]) == _flags(f[k]), (k, r[k], f[k])
+            elif k != "method" and k not in PRIOR_COLS:
                 assert r[k] == f[k], (k, r[k], f[k])
+    side = {(str(ev["dataset"][0]), str(ev["case"][0])): ev
+            for ev in map(RB.read_evidence, evid_run["sidecars"])}
+    for f in frozen.values():
+        ev = side.get((f["dataset"], f["case"]))
+        if ev is None or f["N"] != "1000" or f["rep"] != "0":
+            continue
+        assert RS.stored_prior_construction(ev) == "corrected"
+        assert _pre_fix_rescore(ev) == (f["call"], f["raw_call"], f["confident"],
+                                        f["posterior_of_call"], f["posterior_truth"])
+        fl = _flags(f["flags"], prior_dependent=True)
+        assert {k: fl[k] for k in ("map", "p_map", "p_male")} == _pre_fix_flags(ev)
 
 
 def test_sidecars_and_default_rescoring_reproduce_the_rows(evid_run):
@@ -309,9 +368,11 @@ def test_rescore_rejects_sidecars_of_a_non_default_policy(evid_run):
 def test_rescore_cli_on_sidecars(evid_run, tmp_path):
     out = str(tmp_path / "rs")
     assert RS.main([evid_run["out"], "-o", out, "--policies", "S10_w1,1,1,0.1", "equal_weq",
-                    "--compare", os.path.join(FROZEN, "bench.tsv")]) == 0
+                    "--compare", os.path.join(evid_run["out"], "bench.tsv")]) == 0
     md = open(os.path.join(out, "rescore.md")).read()
     assert "3 draws compared, 0 differ" in md
+    assert "Incidences differing from the stored ones: none." in md
+    assert "Stored (inference) priors of the sidecars: 3 corrected." in md
     assert "SAFETY (b) was not evaluated" in md
     crit = RB.read_rows(os.path.join(out, "criterion.tsv"))
     assert {r["policy"] for r in crit} == {"S1_weq", "S10_w1,1,1,0.1", "equal_weq"}
@@ -637,3 +698,142 @@ def test_criterion_incomplete_when_a_required_real_dataset_is_missing(monkeypatc
     assert crit["SX1_wnoY1,1,1,1"]["verdict"] == "reference"
     crit = {r["policy"]: r for r in RS.criterion(d, pols, real_evs=[ev], real_required=["real_a"])}
     assert crit["SX3_wnoY1,1,1,0"]["verdict"] == "pass"
+
+
+# ------------------------------------------------------------------------------------------------
+# 2026-12-15 prior fix: pre-fix sidecars, incidences from the current config or an override
+# ------------------------------------------------------------------------------------------------
+
+def _toy_1q21(per_sex=True, inc_1q21=PRE_FIX_1Q21DEL, R=2, seed=3):
+    """The toy sidecar plus the 1q21.1 deletion (_m, _f) at incidence ``inc_1q21``, its stored
+    log prior made with the corrected (per_sex) or the pre-fix construction."""
+    from marthelib import config
+    names = ["unaffectedfemale", "unaffectedmale", "1q21_1_deletion_m", "1q21_1_deletion_f",
+             "klinefelter", "Turner", "Jacobs"]
+    inc = [0.5, 0.5, inc_1q21, inc_1q21, 0.00153846153, 0.0004, 0.001]
+    sex = ["F", "M", "M", "F", "M", "F", "M"]
+    cls = ["", "", "a", "a", "M", "F", "M"]
+    role = ["unaffected", "unaffected", "autosomal", "autosomal", "sexchrom", "sexchrom",
+            "sexchrom"]
+    conds = [config.Condition(n, s, 0.0, [], c == "", "config", cls=c or None, incidence=q)
+             for n, s, c, q in zip(names, sex, cls, inc)]
+    lp = config.log_priors(config.recompute_priors(conds, per_sex=per_sex))
+    L = np.random.RandomState(seed).normal(0, 3, (R, 7, 4))
+    marg = logsumexp(L + np.log(0.25), axis=2)
+    lpost = lp + marg
+    post = np.exp(lpost - logsumexp(lpost, axis=1, keepdims=True))
+    src = ["a%d" % i for i in range(R)]
+    return dict(cond_name=np.array(names), cond_label=np.array([C.marthe_label(n) for n in names]),
+                cond_role=np.array(role), cond_sex=np.array(sex),
+                cond_kind=np.array(["config"] * 7), cond_cls=np.array(cls),
+                cond_incidence=np.array(inc), cond_unaffected=np.array([True, True] + [False] * 5),
+                dataset=np.array(["toy"] * R), source=np.array(src),
+                transform=np.array(["identity"] * R), gc=np.array(["none"] * R),
+                case=np.array(src), truth=np.array(["XY"] * R), N=np.full(R, 1000),
+                rep=np.zeros(R, int), seed=np.zeros(R, int), n_pool=np.full(R, -1),
+                status=np.array(["ok"] * R), log_prior=np.tile(lp, (R, 1)),
+                marginal_loglik=marg, post=post, map_index=np.argmax(post, axis=1),
+                N_used=np.full(R, 1000.0), L_epsY=L,
+                epsY_lp=np.tile(np.log(np.full(4, 0.25)), (R, 1)),
+                epsY=np.array([0, 1e-5, 1e-4, 1e-3]), marthe_args=np.array(""),
+                cond_X_lo=np.array([2, 1, 1, 2, 2, 1, 1]), cond_X_hi=np.array([2, 1, 1, 2, 2, 1, 1]),
+                cond_Y_lo=np.array([0, 1, 1, 0, 1, 0, 2]), cond_Y_hi=np.array([0, 1, 1, 0, 1, 0, 2]))
+
+
+@pytest.fixture
+def incidences_reset():
+    yield
+    RS.set_incidences("config")
+
+
+def test_pre_fix_sidecars_are_accepted_and_rescored_with_the_corrected_prior(incidences_reset):
+    """A sidecar made before the fix (M/F conditions at their incidence, 1q21.1 deletion at
+    4.6e-8) passes check_default_sidecar ('pre-fix'); its policy priors are the corrected ones
+    with the CURRENT config's incidences: M/F conditions at incidence x P0(sex), the 1q21.1
+    deletion at 2.9e-4 x 0.5 (data/homo_sapiens.cfg), under D, S10 and SX10."""
+    ev = _toy_1q21(per_sex=False)
+    RS.check_default_sidecar(ev)
+    assert RS.stored_prior_construction(ev) == "pre-fix"
+    assert RS.stored_prior_construction(_toy_1q21(per_sex=True)) == "corrected"
+    bad = dict(ev, log_prior=ev["log_prior"] + np.array([0, 0, 0, 0, 1e-3, 0, 0]))
+    with pytest.raises(ValueError, match="corrected or pre-fix"):
+        RS.check_default_sidecar(bad)
+    names = list(ev["cond_name"])
+    q = {"klinefelter": 0.00153846153, "Turner": 0.0004, "Jacobs": 0.001}
+    for pol, scale in (("S1_weq", {}), ("S10_weq", dict.fromkeys(q, 10.0)),
+                       ("SX10_wnoY1,1,0.3,0", {"klinefelter": 10.0, "Turner": 10.0})):
+        p = np.exp(RS.policy_log_prior(ev, RS.Policy(pol)))
+        for n, x in q.items():
+            assert p[names.index(n)] == pytest.approx(x * scale.get(n, 1.0) * 0.5, rel=1e-12), \
+                (pol, n)
+        for n in ("1q21_1_deletion_m", "1q21_1_deletion_f"):
+            assert p[names.index(n)] == pytest.approx(2.9e-4 * 0.5, rel=1e-12), (pol, n)
+        assert p.sum() == pytest.approx(1.0, abs=1e-12)
+        for s, k in (("F", 0), ("M", 1)):
+            assert p[np.asarray(ev["cond_sex"]) == s].sum() == pytest.approx(0.5, rel=1e-12)
+    assert RS.incidence_changes([ev]) == [("1q21_1_deletion_f", 4.6e-8, 2.9e-4),
+                                          ("1q21_1_deletion_m", 4.6e-8, 2.9e-4)]
+    # the stored incidences ('sidecar'): corrected per-sex scaling, the run's 1q21.1 incidence
+    RS.set_incidences("sidecar")
+    p = np.exp(RS.policy_log_prior(ev, RS.Policy("S1_weq")))
+    assert p[names.index("1q21_1_deletion_m")] == pytest.approx(4.6e-8 * 0.5, rel=1e-12)
+    assert p[names.index("klinefelter")] == pytest.approx(0.00153846153 * 0.5, rel=1e-12)
+    assert RS.incidence_changes([ev]) == []
+    # rescored rows: posterior = normalised exp(corrected log prior + stored marginal)
+    RS.set_incidences("config")
+    lp = RS.policy_log_prior(ev, RS.Policy("S1_weq"))
+    for i, r in enumerate(RS.rescore_sidecar(ev, RS.Policy("S1_weq"))):
+        _, post, k = RS.posterior(lp, ev["marginal_loglik"][i])
+        assert r["raw_call"] == names[k]
+
+
+def test_incidence_override_and_explicit_config(tmp_path, incidences_reset):
+    """--incidence NAME=Q overrides one condition (autosomal: both sexes); --incidences PATH
+    takes another config; a karyotype missing from the config is an error."""
+    ev = _toy_1q21(per_sex=False)
+    names = list(ev["cond_name"])
+    RS.set_incidences("config", {"1q21_1_deletion": 1e-3, "Jacobs": 2e-3})
+    inc = RS.incidences_of(ev)
+    assert inc[names.index("1q21_1_deletion_m")] == inc[names.index("1q21_1_deletion_f")] == 1e-3
+    assert inc[names.index("Jacobs")] == 2e-3 and inc[names.index("Turner")] == 0.0004
+    p = np.exp(RS.policy_log_prior(ev, RS.Policy("S1_weq")))
+    assert p[names.index("Jacobs")] == pytest.approx(2e-3 * 0.5, rel=1e-12)
+    with pytest.raises(ValueError, match="no such karyotype"):
+        RS.set_incidences("config", {"Nope": 1e-3})
+        RS.incidences_of(ev)
+    with pytest.raises(ValueError, match="not a probability"):
+        RS.set_incidences("config", {"Jacobs": 2.0})
+    cfgp = tmp_path / "other.cfg"
+    cfgp.write_text("unaffectedfemale: X X 0.6\nunaffectedmale: X Y 0.4\n"
+                    "1q21_1_deletion: a 1q21.1d 5e-4\nklinefelter: M XD 0.002\n"
+                    "Turner: F Xd 0.0004\nJacobs: M YD 0.001\n")
+    RS.set_incidences(str(cfgp))
+    p = np.exp(RS.policy_log_prior(ev, RS.Policy("S1_weq")))
+    assert p[names.index("klinefelter")] == pytest.approx(0.002 * 0.4, rel=1e-12)
+    assert p[names.index("1q21_1_deletion_f")] == pytest.approx(5e-4 * 0.6, rel=1e-12)
+    assert p[np.asarray(ev["cond_sex"]) == "F"].sum() == pytest.approx(0.6, rel=1e-12)
+    cfgp.write_text("klinefelter: M XD 0.002\nTurner: F Xd 0.0004\n")
+    RS._CFG_CACHE.clear()
+    RS.set_incidences(str(cfgp))
+    with pytest.raises(ValueError, match="is not in config"):
+        RS.policy_log_prior(ev, RS.Policy("S1_weq"))
+
+
+def test_rescore_cli_incidence_options(tmp_path, incidences_reset):
+    """rescore.py main: rescore.md records the incidence source, the changed incidences and the
+    pre-fix construction of the stored priors; --incidences sidecar keeps the stored ones."""
+    ev = _toy_1q21(per_sex=False, R=3)
+    d = tmp_path / "ev"
+    d.mkdir()
+    np.savez_compressed(str(d / "toy.evid.npz"), **ev)
+    for extra, want in (([], "1q21_1_deletion_m 4.6e-08 -> 0.00029"),
+                        (["--incidences", "sidecar"], "stored ones: none."),
+                        (["--incidence", "Jacobs=0.002"], "Jacobs 0.001 -> 0.002")):
+        out = str(tmp_path / ("o%d" % len(extra)))
+        assert RS.main([str(d), "-o", out, "--policies", "S10_weq"] + extra) == 0
+        md = open(os.path.join(out, "rescore.md")).read()
+        assert want in md, (extra, md[:800])
+        assert "Stored (inference) priors of the sidecars: 1 pre-fix." in md
+        assert "The reference D re-scored here is not the prior" in md
+    with pytest.raises(SystemExit):
+        RS.main([str(d), "-o", str(tmp_path / "bad"), "--incidence", "Jacobs"])

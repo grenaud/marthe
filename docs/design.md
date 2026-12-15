@@ -125,8 +125,9 @@ parallel (`-t`), vectorised numpy, for every Lgrid value.
   Smith-Magenis, DiGeorge, 22q13, Angelman/PW, distal 18q, Klinefelter, Turner, XXX, XXYY, XYY (Jacobs).
 - **Arm-level scan** (on by default, `--no-arms` to disable): for every autosomal arm with ≥ 5 Mb mappable,
   gain and loss conditions (sex-split like `a`), prior `--arm-prior` default 1e-5 each.
-- Priors exactly as old code: autosomal conditions split `_m`/`_f` at incidence×0.5; unaffected M/F = 0.5 minus
-  the conditions of that sex.
+- Priors: autosomal conditions split `_m`/`_f` at incidence×P(sex) (0.5); an M/F condition's incidence is per
+  birth of its sex, so its prior is incidence×P(sex) too (the old code, and marthe until 2026-12-15, used the
+  incidence itself, twice its share of births); unaffected M/F = P(sex) minus the conditions of that sex.
 - **Callability**: for each condition, the expected log BF against its unaffected counterpart at the sample's N
   under the fitted nuisance parameters; flag `callable=no` when it cannot exceed log(20) on average.
 

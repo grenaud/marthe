@@ -21,12 +21,13 @@ section 2), with the parser rewritten and extended:
 * Regions are passed to ``genome.resolve_region(build, expr)``: whole
   chromosome (``21``), arm (``5p``), band ranges (``5:pter-p15.2``), single
   bands (``7q11.23``) or explicit 1-based inclusive ``chr:start-end``.
-* Priors exactly as the old code: the unaffected priors are rescaled to sum to
-  one; an autosomal condition of incidence q gives ``_m`` prior q*P(male) and
-  ``_f`` prior q*P(female), subtracted from the unaffected of each sex; an M/F
-  condition subtracts its incidence from the unaffected of its sex.  Other karyotype prior
-  policies (``marthe.py call --sex-prior`` / ``--sex-aneuploidy-scale`` /
-  ``--x-aneuploidy-scale``): recompute_priors.
+* Priors: the unaffected priors are rescaled to sum to one (P(sex)); an autosomal
+  condition of incidence q (per birth) gives ``_m`` prior q*P(male) and ``_f`` prior
+  q*P(female); an M/F condition's incidence is per birth OF ITS SEX, so its prior is
+  q*P(sex) as well (until 2026-12-15 it was q, as in the old code: twice its share of
+  births at P(sex) = 0.5).  Every condition's prior is subtracted from the unaffected
+  karyotype of its sex.  Other karyotype prior policies (``marthe.py call --sex-prior`` /
+  ``--sex-aneuploidy-scale`` / ``--x-aneuploidy-scale``): recompute_priors.
 
 All coordinates are 0-based half-open; canonical chromosome names are
 ``"1".."22","X","Y"``.
@@ -367,7 +368,8 @@ def parse_config(path: str, build, resolver=None) -> List[Condition]:
                                        list(changes), False, "config", dict(base[sex]),
                                        cls="a", incidence=raw.incidence))
         else:
-            conds.append(Condition(raw.name, raw.cls, raw.incidence, list(changes),
+            # M/F incidences are per birth of that sex: prior = incidence x P(sex)
+            conds.append(Condition(raw.name, raw.cls, raw.incidence * frac[raw.cls], list(changes),
                                    False, "config", dict(base[raw.cls]),
                                    cls=raw.cls, incidence=raw.incidence))
         for c in conds[-2 if raw.cls == "a" else -1:]:
@@ -497,7 +499,8 @@ def has_y(D: np.ndarray, chrom) -> np.ndarray:
 
 
 def recompute_priors(conds: Sequence[Condition], policy: str = "incidence",
-                     scale: float = 1.0, x_scale: float = 1.0) -> List[Condition]:
+                     scale: float = 1.0, x_scale: float = 1.0,
+                     per_sex: bool = True) -> List[Condition]:
     """Copies of ``conds`` with the priors of a karyotype prior policy.
 
     ``conds``: a parse_config list, optionally followed by the arm scan of add_arm_conditions
@@ -506,14 +509,19 @@ def recompute_priors(conds: Sequence[Condition], policy: str = "incidence",
     F), n_sex those of one sex, P0(sex) = the header's sex fraction.
 
     * ``incidence`` with scale S >= 1: every sex-chromosome condition gets prior
-      incidence x S; P(sex) = P0(sex).  S = 1 gives the config's own priors, bit for bit.
+      incidence x S x P0(sex) (its incidence is per birth of its sex); P(sex) = P0(sex).
+      S = 1 gives parse_config's priors, bit for bit.
     * ``equal``: the 2 + n sex-chromosome karyotypes (unaffectedfemale, unaffectedmale and
       every M/F condition) get the same total mass m = 1 / (2 + n): each M/F condition has
       prior m and P(sex) = m (1 + n_sex).
     * ``x_scale`` X >= 1 (incidence prior, S = 1 only; --x-aneuploidy-scale): the X
-      aneuploidies (is_x_aneuploidy: klinefelter, Turner, XXX) get incidence x X, the other
-      sex-chromosome conditions keep their incidence; P(sex) = P0(sex), so the extra mass is
-      taken from the unaffected karyotype of the condition's own sex, as with S.
+      aneuploidies (is_x_aneuploidy: klinefelter, Turner, XXX) get incidence x X x P0(sex),
+      the other sex-chromosome conditions incidence x P0(sex); P(sex) = P0(sex), so the extra
+      mass is taken from the unaffected karyotype of the condition's own sex, as with S.
+    * ``per_sex`` False: the construction before the 2026-12-15 fix, where a sex-chromosome
+      condition got incidence x S (x X) WITHOUT the factor P0(sex), twice its share of births
+      at P0 = 0.5.  Only to check inferences made before the fix (rescore.py: the stored log
+      prior of older evidence sidecars); ignored by ``equal``.
 
     Then, exactly as parse_config: an autosomal condition of incidence q gets q x P(sex) and
     the unaffected karyotype of each sex P(sex) minus the priors of that sex's conditions (so
@@ -540,9 +548,12 @@ def recompute_priors(conds: Sequence[Condition], policy: str = "incidence",
     for c in cfg:
         role = condition_role(c)
         if role == "sexchrom":
-            c.prior = m if policy == "equal" else c.incidence * float(scale)
+            # incidence per birth of the condition's sex: x P0(sex) (per_sex False: the
+            # pre-fix construction, without it)
+            share = frac[c.sex] if per_sex else 1.0
+            c.prior = m if policy == "equal" else c.incidence * float(scale) * share
             if float(x_scale) != 1.0 and is_x_aneuploidy(c):
-                c.prior = c.incidence * float(x_scale)
+                c.prior = c.incidence * float(x_scale) * share
         elif role == "autosomal":
             c.prior = c.incidence * frac[c.sex]
     _set_unaffected_priors(cfg, frac)

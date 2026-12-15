@@ -2,7 +2,8 @@
 --x-aneuploidy-scale) and the epsY prior weights (--epsY-prior / --epsY-prior-noY): prior
 arithmetic on a stub build, and the CLI on the synthetic genome of test_cli.py (the default
 policy is SX10_wnoY1,1,0.3,0; the legacy flags marthe.LEGACY_PRIOR_ARGS give outputs and
-posteriors identical to the unmodified code)."""
+posteriors identical to the unmodified code for configs without M/F conditions; since
+2026-12-15 an M/F condition's prior is incidence x P(sex), see test_mf_prior_is_incidence_times_sex_fraction)."""
 import math
 import os
 import subprocess
@@ -79,19 +80,22 @@ def test_scaled_prior(tmp_path, build, S):
     frac = {"F": 0.6, "M": 0.4}
     _check_sums(x.values(), frac)
     for n, q in SEXC.items():
-        assert x[n].prior == q * S
+        assert x[n].prior == q * S * frac[x[n].sex]          # incidence per birth of that sex
     for n, q in AUTO.items():
         assert x[n + "_m"].prior == q * frac["M"] and x[n + "_f"].prior == q * frac["F"]
     for s, name in (("F", "unaffectedfemale"), ("M", "unaffectedmale")):
         others = sum(c.prior for c in x.values() if c.sex == s and not c.is_unaffected)
         assert x[name].prior == pytest.approx(frac[s] - others, rel=1e-12)
-    assert by_name(conds)["Jacobs"].prior == 0.001            # input untouched
+    assert by_name(conds)["Jacobs"].prior == 0.001 * 0.4      # input untouched
 
 
 def test_scaled_prior_without_unaffected_mass_is_an_error(tmp_path, build):
+    """Male sex-chromosome conditions of BASIC: 0.00259146 x 0.5 x S, so S = 200 still leaves
+    the unaffected male prior mass (it did not before the per-sex fix) and S = 400 does not."""
     conds = parse(write(tmp_path, BASIC), build)
+    cfg.recompute_priors(conds, "incidence", 200.0)
     with pytest.raises(cfg.ConfigError, match="no prior mass"):
-        cfg.recompute_priors(conds, "incidence", 200.0)
+        cfg.recompute_priors(conds, "incidence", 400.0)
 
 
 def test_equal_prior(tmp_path, build):
@@ -322,8 +326,8 @@ def test_default_policy_is_the_explicit_winner(env):
 
 @pytest.mark.parametrize("extra,pri", [
     (["--sex-prior", "equal"], {"klinefelter": 0.2, "Turner": 0.2, "Jacobs": 0.2}),
-    (["--sex-aneuploidy-scale", "3"], {"klinefelter": 3 * 0.0015, "Turner": 3 * 0.0004,
-                                       "Jacobs": 3 * 0.001}),
+    (["--sex-aneuploidy-scale", "3"], {"klinefelter": 3 * 0.0015 * 0.5, "Turner": 3 * 0.0004 * 0.5,
+                                       "Jacobs": 3 * 0.001 * 0.5}),
 ])
 def test_other_sex_priors_run_with_the_default_x_scale(env, capsys, extra, pri):
     """--sex-prior equal and --sex-aneuploidy-scale 3 run without --x-aneuploidy-scale (it
@@ -362,8 +366,8 @@ def test_sex_prior_options_change_priors(env):
     assert sum(pri.values()) == pytest.approx(1.0, abs=1e-5)
     rows = _read_tsv_run(env, "s10", ["--sex-aneuploidy-scale", "10"])
     pri10 = {r["karyotype"]: float(r["prior"]) for r in rows if r["sample"] == "tri2_f"}
-    assert pri10["klinefelter"] == pytest.approx(0.015, rel=1e-5)
-    assert pri10["Turner"] == pytest.approx(0.004, rel=1e-5)
+    assert pri10["klinefelter"] == pytest.approx(0.0075, rel=1e-5)      # 10 x 0.0015 x P(male)
+    assert pri10["Turner"] == pytest.approx(0.002, rel=1e-5)
     assert sum(v for k, v in pri10.items()) == pytest.approx(1.0, abs=1e-5)
 
 
@@ -450,13 +454,13 @@ def test_grid_weights_zero_is_handled_by_the_model():
 
 def test_warning_when_unaffected_is_no_longer_the_most_probable(env, capsys):
     """A large --sex-aneuploidy-scale that leaves the unaffected karyotype below a condition of
-    its sex is accepted with a warning (synthetic config: klinefelter 0.0015 x S overtakes
-    unaffectedmale 0.49945 - 0.0025 S above S = 124.9); below that, no warning."""
+    its sex is accepted with a warning (synthetic config: klinefelter 0.0015 x 0.5 x S overtakes
+    unaffectedmale 0.49945 - 0.00125 S above S = 249.7); below that, no warning."""
     marthe.setup_model(env["bundle"], env["build"], env["conds"],
-                       _args(env, os.path.join(env["dir"], "x"), ["--sex-aneuploidy-scale", "100"]))
+                       _args(env, os.path.join(env["dir"], "x"), ["--sex-aneuploidy-scale", "200"]))
     assert "is below the prior of" not in capsys.readouterr().err
     marthe.setup_model(env["bundle"], env["build"], env["conds"],
-                       _args(env, os.path.join(env["dir"], "x"), ["--sex-aneuploidy-scale", "150"]))
+                       _args(env, os.path.join(env["dir"], "x"), ["--sex-aneuploidy-scale", "300"]))
     err = capsys.readouterr().err
     assert "unaffectedmale (0.124) is below the prior of klinefelter (0.225)" in err
     assert "unaffectedfemale" not in err
@@ -525,11 +529,11 @@ def test_x_aneuploidy_scale_prior(tmp_path, build, X):
     x = by_name(cfg.recompute_priors(conds, "incidence", 1.0, X))
     _check_sums(x.values(), {"F": 0.5, "M": 0.5})
     for n, q in SEXC.items():
-        assert x[n].prior == (q * X if n in X_ANEU else q), n
+        assert x[n].prior == (q * X * 0.5 if n in X_ANEU else q * 1.0 * 0.5), n
     for n, q in AUTO.items():
         assert x[n + "_m"].prior == q * 0.5 and x[n + "_f"].prior == q * 0.5
     for s, name in (("F", "unaffectedfemale"), ("M", "unaffectedmale")):
-        extra = sum(SEXC[n] * (X - 1) for n in X_ANEU if d[n].sex == s)
+        extra = sum(SEXC[n] * 0.5 * (X - 1) for n in X_ANEU if d[n].sex == s)
         assert x[name].prior == pytest.approx(d[name].prior - extra, rel=1e-12)
     # before the arm scan (CLI) == on the full list (rescore.py); arm priors unchanged (P(sex))
     full = cfg.add_arm_conditions(conds, build, 1e-5, _arm_map())
@@ -537,7 +541,8 @@ def test_x_aneuploidy_scale_prior(tmp_path, build, X):
                                  _arm_map())
     off = cfg.recompute_priors(full, "incidence", 1.0, X)
     assert [c.prior for c in cli] == [c.prior for c in off]
-    assert [c.prior for c in off if c.kind == "arm"] == [c.prior for c in full if c.kind == "arm"]
+    assert [c.prior for c in off if c.kind == "arm"] == pytest.approx(
+        [c.prior for c in full if c.kind == "arm"], rel=1e-12)       # P(sex) up to rounding
     # X = 1: the config's priors bit for bit
     one = cfg.recompute_priors(full, "incidence", 1.0, 1.0)
     assert [c.prior for c in one] == [c.prior for c in full]
@@ -551,8 +556,9 @@ def test_x_aneuploidy_scale_errors(tmp_path, build):
                       ("incidence", 1.0, float("nan")), ("incidence", 1.0, float("inf"))):
         with pytest.raises(cfg.ConfigError):
             cfg.recompute_priors(conds, pol, S, X)
+    cfg.recompute_priors(conds, "incidence", 1.0, 400.0)      # per-sex scaling: still fine
     with pytest.raises(cfg.ConfigError, match="no prior mass"):
-        cfg.recompute_priors(conds, "incidence", 1.0, 400.0)
+        cfg.recompute_priors(conds, "incidence", 1.0, 800.0)
 
 
 def test_has_y_from_dosage(env):
@@ -611,11 +617,14 @@ def test_setup_model_x_options(env):
                             _args(env, os.path.join(env["dir"], "x"), leg))
     assert s0.epsY_prior_k is None
     assert np.array_equal(s0.log_prior, cfg.log_priors(s0.conds))
-    assert [c.prior for c in s0.conds] == [c.prior for c in cfg.recompute_priors(s0.conds)]
+    # up to rounding: the synthetic genome's arm scan adds no event, but the CLI's arm stage still
+    # recomputes P(sex) as a sum of priors (recompute_priors has no arm stage without arm events)
+    assert [c.prior for c in s0.conds] == pytest.approx(
+        [c.prior for c in cfg.recompute_priors(s0.conds)], rel=1e-15)
     sd = marthe.setup_model(env["bundle"], env["build"], env["conds"],
                             _args(env, os.path.join(env["dir"], "x")))
-    assert np.array_equal(sd.log_prior, cfg.log_priors(cfg.recompute_priors(s0.conds, "incidence",
-                                                                            1.0, 10.0)))
+    np.testing.assert_allclose(sd.log_prior, cfg.log_priors(cfg.recompute_priors(
+        s0.conds, "incidence", 1.0, 10.0)), rtol=0, atol=1e-14)
     hy0 = cfg.has_y(sd.D, sd.bins["chrom"])
     assert np.array_equal(sd.epsY_prior_k[~hy0], np.tile([1, 1, 0.3, 0], ((~hy0).sum(), 1)))
     assert np.array_equal(sd.epsY_prior_k[hy0], np.ones((hy0.sum(), 4)))
@@ -623,8 +632,8 @@ def test_setup_model_x_options(env):
     s1 = marthe.setup_model(env["bundle"], env["build"], env["conds"],
                             _args(env, os.path.join(env["dir"], "x"),
                                   ["--x-aneuploidy-scale", "10", "--epsY-prior-noY", "1,1,1,1"]))
-    assert np.array_equal(s1.log_prior, cfg.log_priors(cfg.recompute_priors(s0.conds, "incidence",
-                                                                            1.0, 10.0)))
+    np.testing.assert_allclose(s1.log_prior, cfg.log_priors(cfg.recompute_priors(
+        s0.conds, "incidence", 1.0, 10.0)), rtol=0, atol=1e-14)
     p0 = {c.name: c.prior for c in s0.conds}
     p1 = {c.name: c.prior for c in s1.conds}
     assert p1["klinefelter"] == pytest.approx(10 * p0["klinefelter"], rel=1e-12)
@@ -765,9 +774,11 @@ sys.exit(marthe.main(["baseline", "--bundle", bundle, "--ref", fa, "-o", out, "-
 
 def test_baseline_learner_priors_unchanged(env, monkeypatch, tmp_path):
     """The baseline learner keeps the legacy prior (BASELINE_PRIOR) under the new call
-    defaults: its Setup has the config's own priors (bit for bit those of a call with
-    LEGACY_PRIOR_ARGS, not those of a default call) and no per-karyotype epsY weights, and the
-    learned baseline is bit for bit that of the unmodified code ($MARTHE_ORIG_CODE)."""
+    defaults: its Setup has the config's own priors (those of a call with LEGACY_PRIOR_ARGS to
+    1e-14 -- the arm scan sums P(sex) anew --, not those of a default call) and no per-karyotype
+    epsY weights, and the learned baseline is bit for bit that of the unmodified code
+    ($MARTHE_ORIG_CODE; not checked when it is this code; since the prior fix of 2026-12-15
+    only while the fix does not change which training library is called euploid)."""
     import glob
     from marthelib import baseline as baseline_mod
     cdir = str(tmp_path / "c")
@@ -798,7 +809,8 @@ def test_baseline_learner_priors_unchanged(env, monkeypatch, tmp_path):
     new = real_setup(env["bundle"], env["build"], env["conds"],
                      _args(env, str(tmp_path / "x"), ["--no-screen", "--no-baseline"]))
     assert np.array_equal(Sb.log_prior, leg.log_prior)
-    assert np.array_equal(Sb.log_prior, cfg.log_priors(cfg.recompute_priors(Sb.conds)))
+    np.testing.assert_allclose(Sb.log_prior, cfg.log_priors(cfg.recompute_priors(Sb.conds)),
+                               rtol=0, atol=1e-14)   # rounding: see test_setup_model_x_options
     assert [c.prior for c in Sb.conds] == [c.prior for c in leg.conds]
     assert Sb.epsY_prior_k is None and leg.epsY_prior_k is None and Sb.grids == leg.grids
     assert not np.array_equal(Sb.log_prior, new.log_prior) and new.epsY_prior_k is not None
@@ -818,3 +830,84 @@ def test_baseline_learner_priors_unchanged(env, monkeypatch, tmp_path):
         assert np.array_equal(mine[k], theirs[k]), k
     assert mine["meta"]["libraries"] == theirs["meta"]["libraries"]
     assert mine["meta"]["sexes"] == theirs["meta"]["sexes"]
+
+
+# ------------------------------------------------------------------------------------------------
+# 2026-12-15 prior fix: an M/F condition's incidence is per birth of its sex (prior incidence x
+# P0(sex)); the shipped config's 1q21.1 deletion incidence is 2.9e-4
+# ------------------------------------------------------------------------------------------------
+
+SHIPPED_CFG = os.path.join(DEV_CODE, "data", "homo_sapiens.cfg")
+
+
+@pytest.fixture(scope="module")
+def shipped():
+    from marthelib import genome
+    b = genome.load_build("GRCh37")
+    return b, cfg.parse_config(SHIPPED_CFG, b)
+
+
+def _sexc_incidences():
+    _, raws = cfg.read_config(SHIPPED_CFG)
+    return {r.name: (r.cls, r.incidence) for r in raws if r.cls in ("M", "F")}
+
+
+def test_mf_prior_is_incidence_times_sex_fraction(shipped):
+    """Shipped config (P0 = 0.5 per sex): every M/F condition's prior = incidence x P0(sex),
+    in parse_config, recompute_priors at S = 1 (bit for bit), S = 10 and X = 10 (X aneuploidies
+    only), before and after the arm scan; the pre-fix construction (per_sex=False) is the
+    incidence itself (only for checking old inferences)."""
+    b, conds = shipped
+    sexc = _sexc_incidences()
+    assert set(sexc) == {"klinefelter", "Turner", "XXX", "XXYY", "Jacobs"}
+    d = by_name(conds)
+    p0 = {s: d[n].incidence for s, n in (("F", "unaffectedfemale"), ("M", "unaffectedmale"))}
+    assert p0 == {"F": 0.5, "M": 0.5}
+    for n, (sx, q) in sexc.items():
+        assert d[n].sex == sx and d[n].incidence == q
+        assert d[n].prior == q * p0[sx], n
+    assert d["klinefelter"].prior == pytest.approx(0.5 / 650, rel=1e-8)
+    full = cfg.add_arm_conditions(conds, b, 1e-5, _arm_map())
+    for cs in (conds, full):
+        same = by_name(cfg.recompute_priors(cs))
+        assert [c.prior for c in cfg.recompute_priors(cs)] == [c.prior for c in cs]
+        s10 = by_name(cfg.recompute_priors(cs, "incidence", 10.0))
+        x10 = by_name(cfg.recompute_priors(cs, "incidence", 1.0, 10.0))
+        old = by_name(cfg.recompute_priors(cs, "incidence", 1.0, per_sex=False))
+        for n, (sx, q) in sexc.items():
+            assert same[n].prior == q * p0[sx]
+            assert s10[n].prior == q * 10.0 * p0[sx]
+            xa = n in ("klinefelter", "Turner", "XXX")
+            assert cfg.is_x_aneuploidy(x10[n]) == xa
+            assert x10[n].prior == q * (10.0 if xa else 1.0) * p0[sx], n
+            assert old[n].prior == q
+        for x in (same, s10, x10, old):
+            assert sum(c.prior for c in x.values()) == pytest.approx(1.0, abs=1e-13)
+            for s in "FM":
+                assert sum(c.prior for c in x.values() if c.sex == s) == pytest.approx(
+                    p0[s], rel=1e-12)
+
+
+def test_mf_prior_scaling_follows_unequal_sex_fractions(tmp_path):
+    """With a header of P0(F) = 0.6, P0(M) = 0.4 the M/F conditions scale with their own sex's
+    fraction, as the autosomal ones (stub build of test_config)."""
+    from test_config import StubBuild as SB
+    text = BASIC.replace("X X 0.5", "X X 0.3").replace("X Y 0.5", "X Y 0.2")
+    conds = parse(write(tmp_path, text), SB())
+    d = by_name(conds)
+    for n, q in SEXC.items():
+        assert d[n].prior == q * {"F": 0.6, "M": 0.4}[d[n].sex], n
+    x = by_name(cfg.recompute_priors(conds, "incidence", 1.0, 3.0))
+    assert x["Turner"].prior == 0.0004 * 3.0 * 0.6 and x["klinefelter"].prior == \
+        0.00153846153 * 3.0 * 0.4 and x["Jacobs"].prior == 0.001 * 1.0 * 0.4
+
+
+def test_shipped_1q21_deletion_incidence(shipped):
+    """1q21.1 deletion: incidence 2.9e-4 (about 1 in 3,400; Sonderby et al. 2021), prior
+    2.9e-4 x 0.5 per sex."""
+    _, conds = shipped
+    d = by_name(conds)
+    for suf in ("_m", "_f"):
+        assert d["1q21_1_deletion" + suf].incidence == 2.9e-4
+        assert d["1q21_1_deletion" + suf].prior == 2.9e-4 * 0.5
+    assert d["1q21_1_duplication_m"].prior == 0.0003 * 0.5
