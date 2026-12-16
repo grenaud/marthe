@@ -37,6 +37,17 @@ Nothing is compiled.
 Mappability tracks come from GenMap ≥ 1.3 (https://github.com/cpockrandt/genmap; on this server
 `/home/ctools/GenMap-v1.3.0/genmap`).
 
+## Quick start with test data
+
+Eight tiny hs37d5 BAMs (about 20,000 reads each; five simulated karyotypes and two ancient
+trisomies from Rohrlach et al. 2024, one also at about 2,000 reads to show the
+`euploid_not_established` flag), with a step-by-step guide (`QUICKSTART.md`), a test script and
+the expected calls: [marthe_testdata.zip](https://drive.google.com/file/d/119eNvDIPUP-2ADsJ7bsmrD-a3lsjtMG3/view?usp=sharing)
+(9 MB). Besides the zip you need the hs37d5 FASTA (`hs37d5.fa` with its `.fai`) and the
+hs37d5 bundle (below); the test then takes about 1–2 minutes:
+
+    bash marthe_testdata/run_test.sh marthe.py bundles/hs37d5_E1 hs37d5.fa 4
+
 ## 1. Mappability tracks (once per reference)
 
 The tracks must be computed on the exact FASTA the reads were aligned to, including decoy and
