@@ -171,9 +171,9 @@ incidences × P(sex) (section 6) with the X aneuploidies (klinefelter, Turner, X
 (`--x-aneuploidy-scale 10`) and εY prior weights 1,1,0.3,0 for the karyotypes without a Y
 (`--epsY-prior-noY 1,1,0.3,0`). It is the policy `SX10_wnoY1,1,0.3,0` chosen by the
 pre-registered re-scoring of the full_v1 benchmark (`work/bench/results/full_v1_evid/rescore`:
-mean aneuploid accuracy at ≤ 1e5 reads 44.7 → 53.6 %, no extra euploid false positive, every
-real library and ENA trisomy still called correctly; these figures predate the prior fix of
-2026-12-15 described below). The earlier (legacy) default policy, the config's incidences with
+mean aneuploid accuracy at ≤ 1e5 reads 43.6 → 51.6 %, no extra euploid false positive, every
+empirical library and ENA trisomy still called correctly; figures from the re-run with the
+corrected priors of 2026-12-15 described below). The earlier (legacy) default policy, the config's incidences with
 equal εY weights for every karyotype, is `--x-aneuploidy-scale 1 --epsY-prior-noY 1,1,1,1`
 (`marthe.LEGACY_PRIOR_ARGS`). Since 2026-12-15 every policy uses the corrected per-sex scaling
 of the sex-chromosome conditions: their incidences (e.g. Klinefelter 1/650) are per birth of
