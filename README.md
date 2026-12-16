@@ -42,7 +42,7 @@ Mappability tracks come from GenMap ≥ 1.3 (https://github.com/cpockrandt/genma
 Eight tiny hs37d5 BAMs (about 20,000 reads each; five simulated karyotypes and two ancient
 trisomies from Rohrlach et al. 2024, one also at about 2,000 reads to show the
 `euploid_not_established` flag), with a step-by-step guide (`QUICKSTART.md`), a test script and
-the expected calls: [marthe_testdata.zip](https://drive.google.com/file/d/119eNvDIPUP-2ADsJ7bsmrD-a3lsjtMG3/view?usp=sharing)
+the expected calls: [marthe_testdata.zip](https://drive.google.com/file/d/1g_2MC-k7IQxbR3lnx4JmPeejwKb4E_S4/view?usp=sharing)
 (9 MB). Besides the zip you need the hs37d5 FASTA (`hs37d5.fa` with its `.fai`) and the
 hs37d5 bundle (below); the test then takes about 1–2 minutes:
 
