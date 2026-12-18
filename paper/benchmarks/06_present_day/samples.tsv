@@ -1,0 +1,5 @@
+# sample	library(run)	R1 (or SE)	R2 (- = single-end)	truth	notes
+GM04616	SRR6676163	GM04616_T21.SRR6676163.5M.fastq.gz	-	XX+T21	Coriell GM04616 47,XX,+21; skin fibroblast; WGS (PRJNA433107, Teder et al. 2018); genomic DNA sheared to cfDNA size; NextSeq SE ~84 bp; first 5M reads
+GM01359	SRR6676168	GM01359_T18.SRR6676168.5M.fastq.gz	-	XY+T18	Coriell GM01359 47,XY,+18; skin fibroblast; WGS (PRJNA433107 sample T21-0 = 100% GM01359, Teder et al. 2018); sheared to cfDNA size; NextSeq SE ~84 bp; first 5M reads
+GM03330	ERR14800371	GM03330_T13.ERR14800371_1.sub.fastq.gz	GM03330_T13.ERR14800371_2.sub.fastq.gz	XY+T13	Coriell GM03330 47,XY,+13; skin fibroblast; PCR-free WGS (PRJEB87628, De La Vega et al. 2025); NovaSeq PE 150; uniform random 1.1% of all pairs (about 5.0M pairs, seed 11)
+NA16595	SRR6061308	NA16595_del5p.SRR6061308_1.5M.fastq.gz	NA16595_del5p.SRR6061308_2.5M.fastq.gz	XX+del5p	Coriell NA16595 46,XX,del(5)(p15.2p14.2): INTERSTITIAL 15.4 Mb 5p deletion (hg19 5:8.69-24.07 Mb); LCL; WGS NextSeq PE 151; first 5M pairs

@@ -1,0 +1,17 @@
+# Read pools of the empirical samples with known karyotypes (realds; Methods sec:realds, Table
+# tab:libs experiment R): whole libraries, no subsample. NAME<TAB>LIBRARY<TAB>BAM<TAB>options.
+# The ENA BAMs come from ../00_data/fetch_ena_trisomy.sh; the others are published BWA alignments
+# (placeholder = accession; local path in $BAM_MAP). The realds spec also uses the full_v1 pools
+# of 22994, cth842, HGDP00868, Ajv58 and SS6004475 (pools_full_v1.jobs).
+wg_PN07	PN07	${MARTHE_DATA}/empirical_t21/downloads/ERR4304572/PN07-B-EX3.trimmed25bp25q.sorted.grouped.duprm.indel.bam	--truth XY+T21
+wg_CRU013	CRU013	${MARTHE_DATA}/empirical_t21/downloads/ERR12448917/CRU013_ss.A0101_rmdup.bam	--truth XX+T18
+wg_CRU024	CRU024	${MARTHE_DATA}/empirical_t21/downloads/ERR12448918/CRU024_ss.A0101_rmdup.bam	--truth XX+T21
+wg_ERE004	ERE004	${MARTHE_DATA}/empirical_t21/downloads/ERR12448919/ERE004_ss.A0101_rmdup.bam	--truth XY+T21
+wg_CRU001	CRU001	${MARTHE_DATA}/empirical_t21/downloads/ERR12448916/CRU001_ss.A0101_rmdup.bam	--truth XY+T21
+wg_HKI002	HKI002	${MARTHE_DATA}/empirical_t21/downloads/ERR12448920/HKI002.A0101_rmdup.bam	--truth XY+T21
+wg_LAZ019	LAZ019	${MARTHE_DATA}/empirical_t21/downloads/ERR12448921/LAZ019.A0101_rmdup.bam	--truth XX+T21
+wg_YUN039	YUN039	${MARTHE_DATA}/empirical_t21/downloads/ERR12448922/YUN039.A0101_rmdup.bam	--truth XX+T21
+wg_Oase	Oase	<Oase BAM: ENA project PRJEB8987>	--truth XY
+wg_prs012WGC	prs012WGC	<prs012WGC BAM: ENA project PRJEB31045>	--truth XY
+# built in the original run but not part of the published realds spec:
+#wg_RISE580	RISE580	<source BAM of RISE580>	--truth XY

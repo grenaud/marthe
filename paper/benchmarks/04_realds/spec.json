@@ -1,0 +1,123 @@
+{
+ "name": "realds",
+ "bundle": "${MARTHE_WORK}/bundles/hs37d5_E1",
+ "ref": null,
+ "cache": null,
+ "marthe_args": [],
+ "sources": {
+  "CRU001": "${MARTHE_WORK}/manuscript/realds/sources/wg_CRU001.npz",
+  "CRU024": "${MARTHE_WORK}/manuscript/realds/sources/wg_CRU024.npz",
+  "ERE004": "${MARTHE_WORK}/manuscript/realds/sources/wg_ERE004.npz",
+  "HKI002": "${MARTHE_WORK}/manuscript/realds/sources/wg_HKI002.npz",
+  "LAZ019": "${MARTHE_WORK}/manuscript/realds/sources/wg_LAZ019.npz",
+  "YUN039": "${MARTHE_WORK}/manuscript/realds/sources/wg_YUN039.npz",
+  "PN07": "${MARTHE_WORK}/manuscript/realds/sources/wg_PN07.npz",
+  "CRU013": "${MARTHE_WORK}/manuscript/realds/sources/wg_CRU013.npz",
+  "22994": "${MARTHE_WORK}/bench/sources/wg_22994.npz",
+  "cth842": "${MARTHE_WORK}/bench/sources/wg_cth842.npz",
+  "HGDP00868": "${MARTHE_WORK}/bench/sources/wg_HGDP00868_s0.07.npz",
+  "Ajv58": "${MARTHE_WORK}/bench/sources/wg_Ajv58_s0.22.npz",
+  "SS6004475": "${MARTHE_WORK}/bench/sources/wg_SS6004475_s0.012.npz",
+  "Oase": "${MARTHE_WORK}/manuscript/realds/sources/wg_Oase.npz",
+  "prs012WGC": "${MARTHE_WORK}/manuscript/realds/sources/wg_prs012WGC.npz"
+ },
+ "depths": [
+  10,
+  30,
+  100,
+  300,
+  1000,
+  3000,
+  10000,
+  30000,
+  100000,
+  300000,
+  1000000
+ ],
+ "reps": 8,
+ "chunk_reps": 4,
+ "methods": [
+  "marthe_evid",
+  "KaryoRxRy",
+  "Ry",
+  "Rx",
+  "ChASM"
+ ],
+ "dedup": "auto",
+ "chasm": {
+  "modes": [
+   "external"
+  ],
+  "external_protocol": "dsLibrary UDG half 2015",
+  "batch": 5,
+  "max_per_type": 1,
+  "panel_per_sex": 50,
+  "panel_depth": null
+ },
+ "datasets": [
+  {
+   "name": "real_karyotypes",
+   "protocol": "real_karyotypes",
+   "y_mismap": 0.0,
+   "baseline": {
+    "*": "default",
+    "22994": "${MARTHE_WORK}/runs/acen/loo/bl/22994.baseline.npz",
+    "cth842": "${MARTHE_WORK}/runs/acen/loo/bl/cth842.baseline.npz",
+    "HGDP00868": "${MARTHE_WORK}/runs/acen/loo/bl/HGDP00868.baseline.npz",
+    "Ajv58": "${MARTHE_WORK}/runs/acen/loo/bl/Ajv58.baseline.npz",
+    "SS6004475": "${MARTHE_WORK}/runs/acen/loo/bl/SS6004475.baseline.npz",
+    "Oase": "${MARTHE_WORK}/runs/acen/loo/bl/Oase.baseline.npz",
+    "prs012WGC": "${MARTHE_WORK}/runs/acen/loo/bl/prs012WGC.baseline.npz"
+   },
+   "marthe_args": [],
+   "panel_reads": "disjoint",
+   "cases": [
+    {
+     "source": "CRU001"
+    },
+    {
+     "source": "CRU024"
+    },
+    {
+     "source": "ERE004"
+    },
+    {
+     "source": "HKI002"
+    },
+    {
+     "source": "LAZ019"
+    },
+    {
+     "source": "YUN039"
+    },
+    {
+     "source": "PN07"
+    },
+    {
+     "source": "CRU013"
+    },
+    {
+     "source": "22994"
+    },
+    {
+     "source": "cth842"
+    },
+    {
+     "source": "HGDP00868"
+    },
+    {
+     "source": "Ajv58"
+    },
+    {
+     "source": "SS6004475"
+    },
+    {
+     "source": "Oase"
+    },
+    {
+     "source": "prs012WGC"
+    }
+   ]
+  }
+ ]
+}

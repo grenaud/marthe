@@ -1,0 +1,67 @@
+# Read pools of the benchmarks (from the pool metadata written by bench/make_source.py; no read
+# data). n_pool: reads available for draws (primary mapped reads of the alignment after the
+# stated subsample; Table tab:libs, column Pool, gives the brewery values in millions);
+# n_passes: reads passing marthe's filters (MAPQ >= 30) before deduplication. experiments as in
+# tab:libs: F = full_v1 and its low-depth extension, P = ChASM panel source only, R = downsampled
+# empirical samples; present-day = the Coriell cell lines (tab:modern). RISE580 (bwa, realds) was
+# built but is not in the published realds spec.
+library	pool	aligner	experiments	truth	subsample	n_pool	n_pool_M	n_passes	in_tab_libs
+22994	wg_22994	bwa	F,R	XXY	-	2568801	2.57	1824426	yes
+Ajv58	wg_Ajv58_s0.22	bwa	F,R	XY	0.22 (seed 21)	19764045	19.76	19409138	yes
+BC25	wg_BC25	bwa	P	XX	-	7504218	7.50	7275205	yes
+Bichon	wg_Bichon_s0.04	bwa	P	XY	0.04 (seed 23)	11437220	11.44	11166217	yes
+HGDP00545	wg_HGDP00545_s0.03	bwa	P	XY	0.03 (seed 44)	11237662	11.24	5463498	yes
+HGDP00868	wg_HGDP00868_s0.07	bwa	F,R	XX	0.07 (seed 42)	12051443	12.05	5925015	yes
+HGDP01224	wg_HGDP01224_s0.3	bwa	P	XY	0.3 (seed 43)	11412229	11.41	5568113	yes
+Labrana	wg_Labrana_s0.08	bwa	P	XY	0.08 (seed 22)	10883714	10.88	10626471	yes
+SS6004475	wg_SS6004475_s0.012	bwa	F,R	XY	0.012 (seed 41)	13753002	13.75	6063027	yes
+cth842	wg_cth842	bwa	F,R	XX	-	19618647	19.62	4356018	yes
+sim_Down	wg_sim_Down	bwa	F	XY+T21	0.25 (seed 13, read-name hash)	11549667	11.55	10260330	yes
+sim_Turner	wg_sim_Turner	bwa	F	X0	0.25 (seed 15, read-name hash)	11350420	11.35	10103694	yes
+sim_XYY	wg_sim_XYY	bwa	F	XYY	0.25 (seed 16, read-name hash)	11572916	11.57	10258920	yes
+sim_criduchat	wg_sim_criduchat	bwa	F	XY+del5p	0.25 (seed 17, read-name hash)	11436686	11.44	10156460	yes
+sim_klinefelter	wg_sim_klinefelter	bwa	F	XXY	0.25 (seed 14, read-name hash)	11760003	11.76	10426490	yes
+sim_nonAffectedFemale	wg_sim_nonAffectedFemale	bwa	F	XX	0.5 (seed 11, read-name hash)	23286364	23.29	20687223	yes
+sim_nonAffectedMale	wg_sim_nonAffectedMale	bwa	F	XY	0.5 (seed 12, read-name hash)	22932391	22.93	20369289	yes
+CRU001	wg_CRU001	bwa	R	XY+T21	-	773027	0.77	533121	yes
+CRU013	wg_CRU013	bwa	R	XX+T18	-	52298341	52.30	38344038	yes
+CRU024	wg_CRU024	bwa	R	XX+T21	-	32617541	32.62	23748320	yes
+ERE004	wg_ERE004	bwa	R	XY+T21	-	20588832	20.59	14409260	yes
+HKI002	wg_HKI002	bwa	R	XY+T21	-	186218	0.19	143140	yes
+LAZ019	wg_LAZ019	bwa	R	XX+T21	-	209488	0.21	158943	yes
+Oase	wg_Oase	bwa	R	XY	-	816908	0.82	784915	yes
+PN07	wg_PN07	bwa	R	XY+T21	-	65440389	65.44	51276802	yes
+RISE580	wg_RISE580	bwa	-	XY	-	128382	0.13	125470	no
+YUN039	wg_YUN039	bwa	R	XX+T21	-	450579	0.45	328143	yes
+prs012WGC	wg_prs012WGC	bwa	R	XY	-	2887120	2.89	1173239	yes
+22994	wg_22994	brewery	F,R	XXY	-	2566781	2.57	1829597	yes
+Ajv58	wg_Ajv58_s0.22	brewery	F,R	XY	0.22 (seed 21); realigned bwa pool	19747831	19.75	19357397	yes
+BC25	wg_BC25	brewery	P	XX	-	7497597	7.50	7253372	yes
+Bichon	wg_Bichon_s0.04	brewery	P	XY	0.04 (seed 23); realigned bwa pool	11379903	11.38	11097119	yes
+CRU001	wg_CRU001	brewery	R	XY+T21	-	772276	0.77	566155	yes
+CRU013	wg_CRU013	brewery	R	XX+T18	0.6 (read-name subsample before realignment)	31338756	31.34	24226004	yes
+CRU024	wg_CRU024	brewery	R	XX+T21	-	32584742	32.58	24991922	yes
+ERE004	wg_ERE004	brewery	R	XY+T21	-	20567997	20.57	15702293	yes
+HGDP00545	wg_HGDP00545_s0.03	brewery	P	XY	0.03 (seed 44); realigned bwa pool	11201422	11.20	5185896	yes
+HGDP00868	wg_HGDP00868_s0.07	brewery	F,R	XX	0.07 (seed 42); realigned bwa pool	12047727	12.05	5798113	yes
+HGDP01224	wg_HGDP01224_s0.3	brewery	P	XY	0.3 (seed 43); realigned bwa pool	11340600	11.34	4491439	yes
+HKI002	wg_HKI002	brewery	R	XY+T21	-	184901	0.18	142927	yes
+LAZ019	wg_LAZ019	brewery	R	XX+T21	-	208291	0.21	158770	yes
+Labrana	wg_Labrana_s0.08	brewery	P	XY	0.08 (seed 22); realigned bwa pool	10873205	10.87	10605394	yes
+Oase	wg_Oase	brewery	R	XY	-	816769	0.82	776856	yes
+PN07	wg_PN07	brewery	R	XY+T21	0.45 (read-name subsample before realignment)	29396508	29.40	23086361	yes
+SS6004475	wg_SS6004475_s0.012	brewery	F,R	XY	0.012 (seed 41); realigned bwa pool	14307832	14.31	5933817	yes
+YUN039	wg_YUN039	brewery	R	XX+T21	-	449640	0.45	328693	yes
+cth842	wg_cth842	brewery	F,R	XX	-	19598167	19.60	4533119	yes
+prs012WGC	wg_prs012WGC	brewery	R	XY	-	2871085	2.87	1176809	yes
+sim_Down	wg_sim_Down	brewery	F	XY+T21	0.25 (seed 13, read-name hash); realigned bwa pool	11546634	11.55	10259332	yes
+sim_Turner	wg_sim_Turner	brewery	F	X0	0.25 (seed 15, read-name hash); realigned bwa pool	11347376	11.35	10102716	yes
+sim_XYY	wg_sim_XYY	brewery	F	XYY	0.25 (seed 16, read-name hash); realigned bwa pool	11569860	11.57	10257803	yes
+sim_criduchat	wg_sim_criduchat	brewery	F	XY+del5p	0.25 (seed 17, read-name hash); realigned bwa pool	11433642	11.43	10155406	yes
+sim_klinefelter	wg_sim_klinefelter	brewery	F	XXY	0.25 (seed 14, read-name hash); realigned bwa pool	11756940	11.76	10425425	yes
+sim_nonAffectedFemale	wg_sim_nonAffectedFemale	brewery	F	XX	0.5 (seed 11, read-name hash); realigned bwa pool	23280041	23.28	20684878	yes
+sim_nonAffectedMale	wg_sim_nonAffectedMale	brewery	F	XY	0.5 (seed 12, read-name hash); realigned bwa pool	22926347	22.93	20367212	yes
+GM01359	wg_GM01359	bwa	present-day	XY+T18	-	4966567	4.97	3818344	no
+GM03330	wg_GM03330	bwa	present-day	XY+T13	-	9902173	9.90	4375679	no
+GM04616	wg_GM04616	bwa	present-day	XX+T21	-	4975981	4.98	4120453	no
+NA16595	wg_NA16595	bwa	present-day	XX+del5p	-	9699778	9.70	4245879	no

@@ -1,0 +1,80 @@
+# Whole-library brewery realignments (Slurm array of slurm_align.sh, one line per task):
+# REF<TAB>LIB<TAB>BAM<TAB>READS<TAB>SS (SS 1 = single-stranded library: brewery aln --ss-library).
+# BAM: ${MARTHE_DATA}/... (00_data) or a placeholder (accession; local path in $BAM_MAP).
+# These BAMs feed the full-depth brewery calls and the brewery-trained baselines; JHM06,
+# SS6004475 and sf12 were aligned from ~30 M-read subsamples instead (subsample_baseline_libs.sh).
+hs37d5	RISE580	<source BAM of RISE580>	128382	0
+hg38	RISE580	<source BAM of RISE580>	128382	0
+t2tv2	RISE580	<source BAM of RISE580>	128382	0
+hs37d5	HKI002	${MARTHE_DATA}/empirical_t21/downloads/ERR12448920/HKI002.A0101_rmdup.bam	186218	0
+hg38	HKI002	${MARTHE_DATA}/empirical_t21/downloads/ERR12448920/HKI002.A0101_rmdup.bam	186218	0
+t2tv2	HKI002	${MARTHE_DATA}/empirical_t21/downloads/ERR12448920/HKI002.A0101_rmdup.bam	186218	0
+hs37d5	LAZ019	${MARTHE_DATA}/empirical_t21/downloads/ERR12448921/LAZ019.A0101_rmdup.bam	209488	0
+hg38	LAZ019	${MARTHE_DATA}/empirical_t21/downloads/ERR12448921/LAZ019.A0101_rmdup.bam	209488	0
+t2tv2	LAZ019	${MARTHE_DATA}/empirical_t21/downloads/ERR12448921/LAZ019.A0101_rmdup.bam	209488	0
+hs37d5	YUN039	${MARTHE_DATA}/empirical_t21/downloads/ERR12448922/YUN039.A0101_rmdup.bam	450579	0
+hg38	YUN039	${MARTHE_DATA}/empirical_t21/downloads/ERR12448922/YUN039.A0101_rmdup.bam	450579	0
+t2tv2	YUN039	${MARTHE_DATA}/empirical_t21/downloads/ERR12448922/YUN039.A0101_rmdup.bam	450579	0
+hs37d5	CRU001	${MARTHE_DATA}/empirical_t21/downloads/ERR12448916/CRU001_ss.A0101_rmdup.bam	773027	1
+hg38	CRU001	${MARTHE_DATA}/empirical_t21/downloads/ERR12448916/CRU001_ss.A0101_rmdup.bam	773027	1
+t2tv2	CRU001	${MARTHE_DATA}/empirical_t21/downloads/ERR12448916/CRU001_ss.A0101_rmdup.bam	773027	1
+hs37d5	Oase	<Oase BAM: ENA project PRJEB8987>	816908	0
+hg38	Oase	<Oase BAM: ENA project PRJEB8987>	816908	0
+t2tv2	Oase	<Oase BAM: ENA project PRJEB8987>	816908	0
+hs37d5	prs012WGC	<prs012WGC BAM: ENA project PRJEB31045>	2887120	0
+hg38	prs012WGC	<prs012WGC BAM: ENA project PRJEB31045>	2887120	0
+t2tv2	prs012WGC	<prs012WGC BAM: ENA project PRJEB31045>	2887120	0
+hs37d5	BC25	<BC25 BAM: ENA project PRJEB9733>	7504218	0
+hg38	BC25	<BC25 BAM: ENA project PRJEB9733>	7504218	0
+t2tv2	BC25	<BC25 BAM: ENA project PRJEB9733>	7504218	0
+hs37d5	22994	<22994 BAM: available on request from the authors of Roca-Rada et al. 2022>	9248613	0
+hg38	22994	<22994 BAM: available on request from the authors of Roca-Rada et al. 2022>	9248613	0
+t2tv2	22994	<22994 BAM: available on request from the authors of Roca-Rada et al. 2022>	9248613	0
+hs37d5	cth842	<cth842 BAM: ENA project PRJEB39316>	19618647	0
+hg38	cth842	<cth842 BAM: ENA project PRJEB39316>	19618647	0
+t2tv2	cth842	<cth842 BAM: ENA project PRJEB39316>	19618647	0
+hs37d5	ERE004	${MARTHE_DATA}/empirical_t21/downloads/ERR12448919/ERE004_ss.A0101_rmdup.bam	20588832	1
+hg38	ERE004	${MARTHE_DATA}/empirical_t21/downloads/ERR12448919/ERE004_ss.A0101_rmdup.bam	20588832	1
+t2tv2	ERE004	${MARTHE_DATA}/empirical_t21/downloads/ERR12448919/ERE004_ss.A0101_rmdup.bam	20588832	1
+hs37d5	CRU024	${MARTHE_DATA}/empirical_t21/downloads/ERR12448918/CRU024_ss.A0101_rmdup.bam	32617541	1
+hg38	CRU024	${MARTHE_DATA}/empirical_t21/downloads/ERR12448918/CRU024_ss.A0101_rmdup.bam	32617541	1
+t2tv2	CRU024	${MARTHE_DATA}/empirical_t21/downloads/ERR12448918/CRU024_ss.A0101_rmdup.bam	32617541	1
+hs37d5	HGDP01224	<HGDP01224 BAM: ENA project PRJEB2067>	38023350	0
+hg38	HGDP01224	<HGDP01224 BAM: ENA project PRJEB2067>	38023350	0
+t2tv2	HGDP01224	<HGDP01224 BAM: ENA project PRJEB2067>	38023350	0
+hs37d5	CRU013	${MARTHE_DATA}/empirical_t21/downloads/ERR12448917/CRU013_ss.A0101_rmdup.bam	52298341	1
+hg38	CRU013	${MARTHE_DATA}/empirical_t21/downloads/ERR12448917/CRU013_ss.A0101_rmdup.bam	52298341	1
+t2tv2	CRU013	${MARTHE_DATA}/empirical_t21/downloads/ERR12448917/CRU013_ss.A0101_rmdup.bam	52298341	1
+hs37d5	PN07	${MARTHE_DATA}/empirical_t21/downloads/ERR4304572/PN07-B-EX3.trimmed25bp25q.sorted.grouped.duprm.indel.bam	65440389	0
+hg38	PN07	${MARTHE_DATA}/empirical_t21/downloads/ERR4304572/PN07-B-EX3.trimmed25bp25q.sorted.grouped.duprm.indel.bam	65440389	0
+t2tv2	PN07	${MARTHE_DATA}/empirical_t21/downloads/ERR4304572/PN07-B-EX3.trimmed25bp25q.sorted.grouped.duprm.indel.bam	65440389	0
+hs37d5	Ajv58	<Ajv58 BAM: ENA project PRJEB6090>	89837562	0
+hg38	Ajv58	<Ajv58 BAM: ENA project PRJEB6090>	89837562	0
+t2tv2	Ajv58	<Ajv58 BAM: ENA project PRJEB6090>	89837562	0
+hs37d5	Labrana	<Labrana BAM: SRA study SRP033596>	136036216	0
+hg38	Labrana	<Labrana BAM: SRA study SRP033596>	136036216	0
+t2tv2	Labrana	<Labrana BAM: SRA study SRP033596>	136036216	0
+hs37d5	HGDP00868	<HGDP00868 BAM: SRA study SRP036155>	172300667	0
+hg38	HGDP00868	<HGDP00868 BAM: SRA study SRP036155>	172300667	0
+t2tv2	HGDP00868	<HGDP00868 BAM: SRA study SRP036155>	172300667	0
+hs37d5	ATP2	<source BAM of ATP2>	271728143	0
+hg38	ATP2	<source BAM of ATP2>	271728143	0
+t2tv2	ATP2	<source BAM of ATP2>	271728143	0
+hs37d5	Bichon	<Bichon BAM: ENA project PRJEB11364>	286015695	0
+hg38	Bichon	<Bichon BAM: ENA project PRJEB11364>	286015695	0
+t2tv2	Bichon	<Bichon BAM: ENA project PRJEB11364>	286015695	0
+hs37d5	HGDP00545	<HGDP00545 BAM: ENA projects PRJEB9733 and PRJEB6463>	374519789	0
+hg38	HGDP00545	<HGDP00545 BAM: ENA projects PRJEB9733 and PRJEB6463>	374519789	0
+t2tv2	HGDP00545	<HGDP00545 BAM: ENA projects PRJEB9733 and PRJEB6463>	374519789	0
+hs37d5	irk034	<source BAM of irk034>	495966981	0
+hg38	irk034	<source BAM of irk034>	495966981	0
+t2tv2	irk034	<source BAM of irk034>	495966981	0
+hs37d5	JHM06	<source BAM of JHM06>	1028726744	0
+hg38	JHM06	<source BAM of JHM06>	1028726744	0
+t2tv2	JHM06	<source BAM of JHM06>	1028726744	0
+hs37d5	SS6004475	<SS6004475 BAM: ENA project PRJEB9586>	1326976006	0
+hg38	SS6004475	<SS6004475 BAM: ENA project PRJEB9586>	1326976006	0
+t2tv2	SS6004475	<SS6004475 BAM: ENA project PRJEB9586>	1326976006	0
+hs37d5	sf12	<source BAM of sf12>	2926218019	0
+hg38	sf12	<source BAM of sf12>	2926218019	0
+t2tv2	sf12	<source BAM of sf12>	2926218019	0

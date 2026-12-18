@@ -1,0 +1,72 @@
+{
+ "name": "modern_known_bwa",
+ "bundle": "${MARTHE_WORK}/bundles/hs37d5_E1",
+ "ref": null,
+ "cache": "${MARTHE_WORK}/manuscript/modern_wgs/cache",
+ "marthe_args": [],
+ "sources": {
+  "GM04616": "${MARTHE_WORK}/manuscript/modern_wgs/sources/bwa/wg_GM04616.npz",
+  "GM01359": "${MARTHE_WORK}/manuscript/modern_wgs/sources/bwa/wg_GM01359.npz",
+  "GM03330": "${MARTHE_WORK}/manuscript/modern_wgs/sources/bwa/wg_GM03330.npz",
+  "NA16595": "${MARTHE_WORK}/manuscript/modern_wgs/sources/bwa/wg_NA16595.npz"
+ },
+ "depths": [
+  10,
+  30,
+  100,
+  300,
+  1000,
+  3000,
+  10000,
+  30000,
+  100000,
+  300000,
+  1000000
+ ],
+ "reps": 8,
+ "chunk_reps": 4,
+ "methods": [
+  "marthe_evid",
+  "KaryoRxRy",
+  "Ry",
+  "Rx",
+  "ChASM"
+ ],
+ "dedup": "auto",
+ "chasm": {
+  "modes": [
+   "external"
+  ],
+  "external_protocol": "dsLibrary UDG half 2015",
+  "batch": 5,
+  "max_per_type": 1,
+  "panel_per_sex": 50,
+  "panel_depth": null
+ },
+ "datasets": [
+  {
+   "name": "modern_known",
+   "protocol": "modern_known",
+   "y_mismap": 0.0,
+   "baseline": {
+    "*": "default"
+   },
+   "marthe_args": [],
+   "panel_reads": "disjoint",
+   "cases": [
+    {
+     "source": "GM04616"
+    },
+    {
+     "source": "GM01359"
+    },
+    {
+     "source": "GM03330"
+    },
+    {
+     "source": "NA16595"
+    }
+   ]
+  }
+ ]
+}

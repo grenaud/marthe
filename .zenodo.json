@@ -1,16 +1,20 @@
 {
   "title": "marthe: Bayesian karyotype inference from ultra-low-coverage ancient and modern genomes",
   "upload_type": "software",
+  "version": "2.0.1",
   "license": "MIT",
   "description": "marthe returns, for a single BAM/CRAM library, the posterior probability of every karyotype in a catalog of whole-chromosome, sex-chromosome, microdeletion and arm-level aneuploidies. Dedicated to Marthe Gautier (1925-2022).",
   "creators": [
-    {"name": "Altınkaya, Işın"},
-    {"name": "Miranda Segura, Ángela"},
-    {"name": "Tudelska, Karolina Zofia"},
-    {"name": "Korneliussen, Thorfinn Sand"},
-    {"name": "Pedersen, Anders Gorm"},
-    {"name": "Sackett, Peter Wad"},
-    {"name": "Renaud, Gabriel"}
+    {"name": "Altınkaya, Işın", "affiliation": "University of Copenhagen"},
+    {"name": "Miranda Segura, Ángela", "affiliation": "Technical University of Denmark"},
+    {"name": "Tudelska, Karolina Zofia", "affiliation": "Technical University of Denmark"},
+    {"name": "Korneliussen, Thorfinn Sand", "affiliation": "University of Copenhagen"},
+    {"name": "Pedersen, Anders Gorm", "affiliation": "Technical University of Denmark"},
+    {"name": "Sackett, Peter Wad", "affiliation": "Technical University of Denmark"},
+    {"name": "Renaud, Gabriel", "affiliation": "Technical University of Denmark"}
   ],
-  "keywords": ["ancient DNA", "karyotype", "aneuploidy", "low-coverage sequencing", "Bayesian inference"]
+  "keywords": ["ancient DNA", "karyotype", "aneuploidy", "low-coverage sequencing", "Bayesian inference"],
+  "related_identifiers": [
+    {"identifier": "10.5281/zenodo.25254250", "relation": "isSupplementTo", "scheme": "doi", "resource_type": "dataset"}
+  ]
 }

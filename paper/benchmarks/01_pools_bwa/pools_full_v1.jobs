@@ -1,0 +1,24 @@
+# Read pools of the full_v1 benchmark and its low-depth extension (Methods, Benchmark; Table tab:libs,
+# experiments F and P). NAME<TAB>LIBRARY<TAB>BAM<TAB>make_source options.
+# Empirical sources are the published BWA alignments (hs37d5); they cannot be named here: the
+# placeholder gives the archive accession (Software and data availability). Put the local path of
+# each in $BAM_MAP (LIBRARY<TAB>path). Large alignments are subsampled uniformly (samtools view -s
+# SEED.FRAC); the simulated simKaryo BAMs (gargammel; this work) by a seeded hash of the read name
+# (--subsample-method random) because their read names begin with the contig and position.
+wg_SS6004475_s0.012	SS6004475	<SS6004475 BAM: ENA project PRJEB9586>	--subsample 0.012 --seed 41 --truth XY
+wg_HGDP00545_s0.03	HGDP00545	<HGDP00545 BAM: ENA projects PRJEB9733 and PRJEB6463>	--subsample 0.03 --seed 44 --truth XY
+wg_Bichon_s0.04	Bichon	<Bichon BAM: ENA project PRJEB11364>	--subsample 0.04 --seed 23 --truth XY
+wg_HGDP00868_s0.07	HGDP00868	<HGDP00868 BAM: SRA study SRP036155>	--subsample 0.07 --seed 42 --truth XX
+wg_Labrana_s0.08	Labrana	<Labrana BAM: SRA study SRP033596>	--subsample 0.08 --seed 22 --truth XY
+wg_Ajv58_s0.22	Ajv58	<Ajv58 BAM: ENA project PRJEB6090>	--subsample 0.22 --seed 21 --truth XY
+wg_HGDP01224_s0.3	HGDP01224	<HGDP01224 BAM: ENA project PRJEB2067>	--subsample 0.3 --seed 43 --truth XY
+wg_sim_nonAffectedFemale	sim_nonAffectedFemale	<source BAM of sim_nonAffectedFemale>	--subsample 0.5 --seed 11 --subsample-method random
+wg_sim_nonAffectedMale	sim_nonAffectedMale	<source BAM of sim_nonAffectedMale>	--subsample 0.5 --seed 12 --subsample-method random
+wg_sim_Down	sim_Down	<source BAM of sim_Down>	--subsample 0.25 --seed 13 --subsample-method random
+wg_sim_klinefelter	sim_klinefelter	<source BAM of sim_klinefelter>	--subsample 0.25 --seed 14 --subsample-method random
+wg_sim_Turner	sim_Turner	<source BAM of sim_Turner>	--subsample 0.25 --seed 15 --subsample-method random
+wg_sim_XYY	sim_XYY	<source BAM of sim_XYY>	--subsample 0.25 --seed 16 --subsample-method random
+wg_sim_criduchat	sim_criduchat	<source BAM of sim_criduchat>	--subsample 0.25 --seed 17 --subsample-method random
+wg_cth842	cth842	<cth842 BAM: ENA project PRJEB39316>	--truth XX
+wg_BC25	BC25	<BC25 BAM: ENA project PRJEB9733>	--truth XX
+wg_22994	22994	<22994 BAM: available on request from the authors of Roca-Rada et al. 2022>	--truth XXY

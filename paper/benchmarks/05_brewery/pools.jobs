@@ -1,0 +1,36 @@
+# Brewery read pools (hs37d5) = the bwa pools of full_v1 / lowN (01_pools_bwa pools_full_v1.jobs)
+# and realds (pools_realds.jobs) rebuilt from the brewery realignment of the same reads.
+# NAME<TAB>LIBRARY<TAB>BREWERY_BAM<TAB>make_source options; build with
+#   ../01_pools_bwa/build_pools.sh pools.jobs ${MARTHE_WORK}/manuscript/brewery/sources 4
+# NAME = the bwa pool name (the brewery specs differ from the bwa specs only in the sources
+# directory); options = those of the bwa pool (truth = its truth_template) without
+# --subsample/--seed/--subsample-method: every brewery BAM was aligned from the bwa pool BAM itself
+# (already subsampled) or from the whole library the bwa pool used, except CRU013 (60 %) and PN07
+# (45 %), read-name subsamples before realignment (align_queue.tsv).
+wg_sim_nonAffectedFemale	sim_nonAffectedFemale	${MARTHE_WORK}/brewery/aligned_c01/hs37d5/wg_sim_nonAffectedFemale.bam	--truth XX
+wg_sim_nonAffectedMale	sim_nonAffectedMale	${MARTHE_WORK}/brewery/aligned_c01/hs37d5/wg_sim_nonAffectedMale.bam	--truth XY
+wg_sim_Down	sim_Down	${MARTHE_WORK}/brewery/aligned_c01/hs37d5/wg_sim_Down.bam	--truth {sex}+T21
+wg_sim_klinefelter	sim_klinefelter	${MARTHE_WORK}/brewery/aligned_c01/hs37d5/wg_sim_klinefelter.bam	--truth XXY
+wg_sim_Turner	sim_Turner	${MARTHE_WORK}/brewery/aligned_c01/hs37d5/wg_sim_Turner.bam	--truth X0
+wg_sim_XYY	sim_XYY	${MARTHE_WORK}/brewery/aligned_c01/hs37d5/wg_sim_XYY.bam	--truth XYY
+wg_sim_criduchat	sim_criduchat	${MARTHE_WORK}/brewery/aligned_c01/hs37d5/wg_sim_criduchat.bam	--truth XY+del5p
+wg_cth842	cth842	${MARTHE_WORK}/brewery/aligned_c01/hs37d5/cth842.bam	--truth XX
+wg_BC25	BC25	${MARTHE_WORK}/brewery/aligned/hs37d5/BC25.bam	--truth XX
+wg_Ajv58_s0.22	Ajv58	${MARTHE_WORK}/brewery/aligned_c01/hs37d5/wg_Ajv58_s0.22.bam	--truth XY
+wg_Labrana_s0.08	Labrana	${MARTHE_WORK}/brewery/aligned_c01/hs37d5/wg_Labrana_s0.08.bam	--truth XY
+wg_Bichon_s0.04	Bichon	${MARTHE_WORK}/brewery/aligned_c01/hs37d5/wg_Bichon_s0.04.bam	--truth XY
+wg_22994	22994	${MARTHE_WORK}/brewery/aligned/hs37d5/22994.bam	--truth XXY
+wg_HGDP00868_s0.07	HGDP00868	${MARTHE_WORK}/brewery/aligned_c01/hs37d5/wg_HGDP00868_s0.07.bam	--truth XX
+wg_HGDP01224_s0.3	HGDP01224	${MARTHE_WORK}/brewery/aligned_c01/hs37d5/wg_HGDP01224_s0.3.bam	--truth XY
+wg_HGDP00545_s0.03	HGDP00545	${MARTHE_WORK}/brewery/aligned_c01/hs37d5/wg_HGDP00545_s0.03.bam	--truth XY
+wg_SS6004475_s0.012	SS6004475	${MARTHE_WORK}/manuscript/brewery/aligned/hs37d5/wg_SS6004475_s0.012.bam	--truth XY
+wg_CRU001	CRU001	${MARTHE_WORK}/brewery/aligned/hs37d5/CRU001.bam	--truth XY+T21
+wg_HKI002	HKI002	${MARTHE_WORK}/brewery/aligned/hs37d5/HKI002.bam	--truth XY+T21
+wg_LAZ019	LAZ019	${MARTHE_WORK}/brewery/aligned/hs37d5/LAZ019.bam	--truth XX+T21
+wg_YUN039	YUN039	${MARTHE_WORK}/brewery/aligned/hs37d5/YUN039.bam	--truth XX+T21
+wg_Oase	Oase	${MARTHE_WORK}/brewery/aligned/hs37d5/Oase.bam	--truth XY
+wg_prs012WGC	prs012WGC	${MARTHE_WORK}/brewery/aligned/hs37d5/prs012WGC.bam	--truth XY
+wg_ERE004	ERE004	${MARTHE_WORK}/brewery/aligned_c01/hs37d5/ERE004.bam	--truth XY+T21
+wg_CRU024	CRU024	${MARTHE_WORK}/brewery/aligned_c01/hs37d5/CRU024.bam	--truth XX+T21
+wg_CRU013	CRU013	${MARTHE_WORK}/brewery/aligned_c01/hs37d5/CRU013.bam	--truth XX+T18
+wg_PN07	PN07	${MARTHE_WORK}/brewery/aligned_c01/hs37d5/PN07.bam	--truth XY+T21

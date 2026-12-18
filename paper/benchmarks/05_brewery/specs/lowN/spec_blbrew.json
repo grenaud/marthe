@@ -1,0 +1,560 @@
+{
+ "bundle": "${MARTHE_WORK}/bundles/hs37d5_E1",
+ "cache": null,
+ "chasm": {
+  "batch": 5,
+  "external_protocol": "dsLibrary UDG half 2015",
+  "max_per_type": 1,
+  "modes": [
+   "cohort",
+   "external"
+  ],
+  "panel_depth": null,
+  "panel_per_sex": 50
+ },
+ "chunk_reps": 4,
+ "datasets": [
+  {
+   "baseline": {
+    "*": "none",
+    "adna_female": "${MARTHE_WORK}/manuscript/brewery/baseline/bl/cth842.baseline.npz",
+    "adna_male": "${MARTHE_WORK}/manuscript/brewery/baseline/bl/Ajv58.baseline.npz",
+    "kline_22994": "${MARTHE_WORK}/manuscript/brewery/baseline/bl/22994.baseline.npz"
+   },
+   "cases": [
+    {
+     "gc": "none",
+     "gc_cov": "window",
+     "id": "adna_female~identity~none",
+     "source": "adna_female",
+     "transform": "identity"
+    },
+    {
+     "gc": "none",
+     "gc_cov": "window",
+     "id": "adna_male~identity~none",
+     "source": "adna_male",
+     "transform": "identity"
+    },
+    {
+     "gc": "none",
+     "gc_cov": "window",
+     "id": "adna_male~T21~none",
+     "source": "adna_male",
+     "transform": "T21"
+    },
+    {
+     "gc": "none",
+     "gc_cov": "window",
+     "id": "adna_female~T18~none",
+     "source": "adna_female",
+     "transform": "T18"
+    },
+    {
+     "gc": "none",
+     "gc_cov": "window",
+     "id": "adna_male~T13~none",
+     "source": "adna_male",
+     "transform": "T13"
+    },
+    {
+     "gc": "none",
+     "gc_cov": "window",
+     "id": "adna_male~XXY~none",
+     "source": "adna_male",
+     "transform": "XXY"
+    },
+    {
+     "gc": "none",
+     "gc_cov": "window",
+     "id": "adna_male~XYY~none",
+     "source": "adna_male",
+     "transform": "XYY"
+    },
+    {
+     "gc": "none",
+     "gc_cov": "window",
+     "id": "adna_female~X0~none",
+     "source": "adna_female",
+     "transform": "X0"
+    },
+    {
+     "gc": "none",
+     "gc_cov": "window",
+     "id": "adna_female~XXX~none",
+     "source": "adna_female",
+     "transform": "XXX"
+    },
+    {
+     "gc": "none",
+     "gc_cov": "window",
+     "id": "adna_male~del5p~none",
+     "source": "adna_male",
+     "transform": "del5p"
+    },
+    {
+     "gc": "none",
+     "gc_cov": "window",
+     "id": "kline_22994~identity~none",
+     "source": "kline_22994",
+     "transform": "identity"
+    }
+   ],
+   "marthe_args": [],
+   "name": "adna_empirical",
+   "panel": {
+    "XX": [
+     {
+      "gc": "none",
+      "gc_cov": "window",
+      "id": "adna_female~identity~none",
+      "source": "adna_female",
+      "transform": "identity"
+     },
+     {
+      "gc": "none",
+      "gc_cov": "window",
+      "id": "adna_female2~identity~none",
+      "source": "adna_female2",
+      "transform": "identity"
+     }
+    ],
+    "XY": [
+     {
+      "gc": "none",
+      "gc_cov": "window",
+      "id": "adna_male~identity~none",
+      "source": "adna_male",
+      "transform": "identity"
+     },
+     {
+      "gc": "none",
+      "gc_cov": "window",
+      "id": "adna_male2~identity~none",
+      "source": "adna_male2",
+      "transform": "identity"
+     },
+     {
+      "gc": "none",
+      "gc_cov": "window",
+      "id": "adna_male3~identity~none",
+      "source": "adna_male3",
+      "transform": "identity"
+     }
+    ]
+   },
+   "panel_reads": "disjoint",
+   "protocol": "adna_SE",
+   "split_sources": [
+    "adna_female",
+    "adna_male"
+   ],
+   "y_mismap": 0.0
+  },
+  {
+   "baseline": {
+    "*": "none"
+   },
+   "cases": [
+    {
+     "gc": "none",
+     "gc_cov": "window",
+     "id": "sim_female~identity~none",
+     "source": "sim_female",
+     "transform": "identity"
+    },
+    {
+     "gc": "none",
+     "gc_cov": "window",
+     "id": "sim_male~identity~none",
+     "source": "sim_male",
+     "transform": "identity"
+    },
+    {
+     "gc": "none",
+     "gc_cov": "window",
+     "id": "sim_down~identity~none",
+     "source": "sim_down",
+     "transform": "identity"
+    },
+    {
+     "gc": "none",
+     "gc_cov": "window",
+     "id": "sim_kline~identity~none",
+     "source": "sim_kline",
+     "transform": "identity"
+    },
+    {
+     "gc": "none",
+     "gc_cov": "window",
+     "id": "sim_turner~identity~none",
+     "source": "sim_turner",
+     "transform": "identity"
+    },
+    {
+     "gc": "none",
+     "gc_cov": "window",
+     "id": "sim_xyy~identity~none",
+     "source": "sim_xyy",
+     "transform": "identity"
+    },
+    {
+     "gc": "none",
+     "gc_cov": "window",
+     "id": "sim_cdc~identity~none",
+     "source": "sim_cdc",
+     "transform": "identity"
+    }
+   ],
+   "marthe_args": [],
+   "name": "sim",
+   "panel": {
+    "XX": [
+     {
+      "gc": "none",
+      "gc_cov": "window",
+      "id": "sim_female~identity~none",
+      "source": "sim_female",
+      "transform": "identity"
+     }
+    ],
+    "XY": [
+     {
+      "gc": "none",
+      "gc_cov": "window",
+      "id": "sim_male~identity~none",
+      "source": "sim_male",
+      "transform": "identity"
+     }
+    ]
+   },
+   "panel_reads": "disjoint",
+   "protocol": "simKaryo",
+   "split_sources": [
+    "sim_female",
+    "sim_male"
+   ],
+   "y_mismap": "empirical"
+  },
+  {
+   "baseline": {
+    "*": "none"
+   },
+   "cases": [
+    {
+     "gc": "random",
+     "gc_cov": "ext",
+     "id": "sim_female~identity~random+ext",
+     "source": "sim_female",
+     "transform": "identity"
+    },
+    {
+     "gc": "random",
+     "gc_cov": "ext",
+     "id": "sim_male~identity~random+ext",
+     "source": "sim_male",
+     "transform": "identity"
+    },
+    {
+     "gc": "random",
+     "gc_cov": "ext",
+     "id": "sim_down~identity~random+ext",
+     "source": "sim_down",
+     "transform": "identity"
+    },
+    {
+     "gc": "random",
+     "gc_cov": "ext",
+     "id": "sim_kline~identity~random+ext",
+     "source": "sim_kline",
+     "transform": "identity"
+    },
+    {
+     "gc": "random",
+     "gc_cov": "ext",
+     "id": "sim_turner~identity~random+ext",
+     "source": "sim_turner",
+     "transform": "identity"
+    },
+    {
+     "gc": "random",
+     "gc_cov": "ext",
+     "id": "sim_xyy~identity~random+ext",
+     "source": "sim_xyy",
+     "transform": "identity"
+    },
+    {
+     "gc": "random",
+     "gc_cov": "ext",
+     "id": "sim_cdc~identity~random+ext",
+     "source": "sim_cdc",
+     "transform": "identity"
+    }
+   ],
+   "marthe_args": [],
+   "name": "sim_gc_ext",
+   "panel": {
+    "XX": [
+     {
+      "gc": "random",
+      "gc_cov": "ext",
+      "id": "sim_female~identity~random+ext",
+      "source": "sim_female",
+      "transform": "identity"
+     }
+    ],
+    "XY": [
+     {
+      "gc": "random",
+      "gc_cov": "ext",
+      "id": "sim_male~identity~random+ext",
+      "source": "sim_male",
+      "transform": "identity"
+     }
+    ]
+   },
+   "panel_reads": "disjoint",
+   "protocol": "simKaryo_gc_ext",
+   "split_sources": [
+    "sim_female",
+    "sim_male"
+   ],
+   "y_mismap": "empirical"
+  },
+  {
+   "baseline": {
+    "*": "none",
+    "mod_female": "${MARTHE_WORK}/manuscript/brewery/baseline/bl/HGDP00868.baseline.npz",
+    "mod_male": "${MARTHE_WORK}/manuscript/brewery/baseline/bl/SS6004475.baseline.npz"
+   },
+   "cases": [
+    {
+     "gc": "none",
+     "gc_cov": "window",
+     "id": "mod_female~identity~none",
+     "source": "mod_female",
+     "transform": "identity"
+    },
+    {
+     "gc": "none",
+     "gc_cov": "window",
+     "id": "mod_male~identity~none",
+     "source": "mod_male",
+     "transform": "identity"
+    },
+    {
+     "gc": "none",
+     "gc_cov": "window",
+     "id": "mod_male~T21~none",
+     "source": "mod_male",
+     "transform": "T21"
+    },
+    {
+     "gc": "none",
+     "gc_cov": "window",
+     "id": "mod_female~T21~none",
+     "source": "mod_female",
+     "transform": "T21"
+    },
+    {
+     "gc": "none",
+     "gc_cov": "window",
+     "id": "mod_male~XXY~none",
+     "source": "mod_male",
+     "transform": "XXY"
+    },
+    {
+     "gc": "none",
+     "gc_cov": "window",
+     "id": "mod_female~X0~none",
+     "source": "mod_female",
+     "transform": "X0"
+    },
+    {
+     "gc": "none",
+     "gc_cov": "window",
+     "id": "mod_female~XXX~none",
+     "source": "mod_female",
+     "transform": "XXX"
+    },
+    {
+     "gc": "none",
+     "gc_cov": "window",
+     "id": "mod_male~XYY~none",
+     "source": "mod_male",
+     "transform": "XYY"
+    },
+    {
+     "gc": "none",
+     "gc_cov": "window",
+     "id": "mod_female~del5p~none",
+     "source": "mod_female",
+     "transform": "del5p"
+    }
+   ],
+   "marthe_args": [],
+   "name": "modern_empirical",
+   "panel": {
+    "XX": [
+     {
+      "gc": "none",
+      "gc_cov": "window",
+      "id": "mod_female~identity~none",
+      "source": "mod_female",
+      "transform": "identity"
+     }
+    ],
+    "XY": [
+     {
+      "gc": "none",
+      "gc_cov": "window",
+      "id": "mod_male~identity~none",
+      "source": "mod_male",
+      "transform": "identity"
+     },
+     {
+      "gc": "none",
+      "gc_cov": "window",
+      "id": "mod_male2~identity~none",
+      "source": "mod_male2",
+      "transform": "identity"
+     },
+     {
+      "gc": "none",
+      "gc_cov": "window",
+      "id": "mod_male3~identity~none",
+      "source": "mod_male3",
+      "transform": "identity"
+     }
+    ]
+   },
+   "panel_reads": "disjoint",
+   "protocol": "modern_PE",
+   "split_sources": [
+    "mod_female",
+    "mod_male"
+   ],
+   "y_mismap": 0.0
+  },
+  {
+   "baseline": {
+    "*": "none"
+   },
+   "cases": [
+    {
+     "gc": "random",
+     "gc_cov": "window",
+     "id": "sim_female~identity~random",
+     "source": "sim_female",
+     "transform": "identity"
+    },
+    {
+     "gc": "random",
+     "gc_cov": "window",
+     "id": "sim_male~identity~random",
+     "source": "sim_male",
+     "transform": "identity"
+    },
+    {
+     "gc": "random",
+     "gc_cov": "window",
+     "id": "sim_down~identity~random",
+     "source": "sim_down",
+     "transform": "identity"
+    },
+    {
+     "gc": "random",
+     "gc_cov": "window",
+     "id": "sim_kline~identity~random",
+     "source": "sim_kline",
+     "transform": "identity"
+    },
+    {
+     "gc": "random",
+     "gc_cov": "window",
+     "id": "sim_turner~identity~random",
+     "source": "sim_turner",
+     "transform": "identity"
+    },
+    {
+     "gc": "random",
+     "gc_cov": "window",
+     "id": "sim_xyy~identity~random",
+     "source": "sim_xyy",
+     "transform": "identity"
+    },
+    {
+     "gc": "random",
+     "gc_cov": "window",
+     "id": "sim_cdc~identity~random",
+     "source": "sim_cdc",
+     "transform": "identity"
+    }
+   ],
+   "marthe_args": [],
+   "name": "sim_gc",
+   "panel": {
+    "XX": [
+     {
+      "gc": "random",
+      "gc_cov": "window",
+      "id": "sim_female~identity~random",
+      "source": "sim_female",
+      "transform": "identity"
+     }
+    ],
+    "XY": [
+     {
+      "gc": "random",
+      "gc_cov": "window",
+      "id": "sim_male~identity~random",
+      "source": "sim_male",
+      "transform": "identity"
+     }
+    ]
+   },
+   "panel_reads": "disjoint",
+   "protocol": "simKaryo_gc",
+   "split_sources": [
+    "sim_female",
+    "sim_male"
+   ],
+   "y_mismap": "empirical"
+  }
+ ],
+ "dedup": "auto",
+ "depths": [
+  10,
+  30,
+  100,
+  300
+ ],
+ "marthe_args": [],
+ "methods": [
+  "marthe_evid",
+  "Rx",
+  "Ry"
+ ],
+ "name": "full_v1_lowN_brewery",
+ "ref": null,
+ "reps": 12,
+ "sources": {
+  "adna_female": "${MARTHE_WORK}/manuscript/brewery/sources/wg_cth842.npz",
+  "adna_female2": "${MARTHE_WORK}/manuscript/brewery/sources/wg_BC25.npz",
+  "adna_male": "${MARTHE_WORK}/manuscript/brewery/sources/wg_Ajv58_s0.22.npz",
+  "adna_male2": "${MARTHE_WORK}/manuscript/brewery/sources/wg_Labrana_s0.08.npz",
+  "adna_male3": "${MARTHE_WORK}/manuscript/brewery/sources/wg_Bichon_s0.04.npz",
+  "kline_22994": "${MARTHE_WORK}/manuscript/brewery/sources/wg_22994.npz",
+  "mod_female": "${MARTHE_WORK}/manuscript/brewery/sources/wg_HGDP00868_s0.07.npz",
+  "mod_male": "${MARTHE_WORK}/manuscript/brewery/sources/wg_SS6004475_s0.012.npz",
+  "mod_male2": "${MARTHE_WORK}/manuscript/brewery/sources/wg_HGDP01224_s0.3.npz",
+  "mod_male3": "${MARTHE_WORK}/manuscript/brewery/sources/wg_HGDP00545_s0.03.npz",
+  "sim_cdc": "${MARTHE_WORK}/manuscript/brewery/sources/wg_sim_criduchat.npz",
+  "sim_down": "${MARTHE_WORK}/manuscript/brewery/sources/wg_sim_Down.npz",
+  "sim_female": "${MARTHE_WORK}/manuscript/brewery/sources/wg_sim_nonAffectedFemale.npz",
+  "sim_kline": "${MARTHE_WORK}/manuscript/brewery/sources/wg_sim_klinefelter.npz",
+  "sim_male": "${MARTHE_WORK}/manuscript/brewery/sources/wg_sim_nonAffectedMale.npz",
+  "sim_turner": "${MARTHE_WORK}/manuscript/brewery/sources/wg_sim_Turner.npz",
+  "sim_xyy": "${MARTHE_WORK}/manuscript/brewery/sources/wg_sim_XYY.npz"
+ }
+}

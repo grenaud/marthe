@@ -1,0 +1,123 @@
+{
+ "bundle": "${MARTHE_WORK}/bundles/hs37d5_E1",
+ "cache": null,
+ "chasm": {
+  "batch": 5,
+  "external_protocol": "dsLibrary UDG half 2015",
+  "max_per_type": 1,
+  "modes": [
+   "external"
+  ],
+  "panel_depth": null,
+  "panel_per_sex": 50
+ },
+ "chunk_reps": 4,
+ "datasets": [
+  {
+   "baseline": {
+    "*": "${MARTHE_WORK}/manuscript/brewery/baseline/bl/ALL.baseline.npz",
+    "22994": "${MARTHE_WORK}/manuscript/brewery/baseline/bl/22994.baseline.npz",
+    "Ajv58": "${MARTHE_WORK}/manuscript/brewery/baseline/bl/Ajv58.baseline.npz",
+    "HGDP00868": "${MARTHE_WORK}/manuscript/brewery/baseline/bl/HGDP00868.baseline.npz",
+    "Oase": "${MARTHE_WORK}/manuscript/brewery/baseline/bl/Oase.baseline.npz",
+    "SS6004475": "${MARTHE_WORK}/manuscript/brewery/baseline/bl/SS6004475.baseline.npz",
+    "cth842": "${MARTHE_WORK}/manuscript/brewery/baseline/bl/cth842.baseline.npz",
+    "prs012WGC": "${MARTHE_WORK}/manuscript/brewery/baseline/bl/prs012WGC.baseline.npz"
+   },
+   "cases": [
+    {
+     "source": "CRU001"
+    },
+    {
+     "source": "CRU024"
+    },
+    {
+     "source": "ERE004"
+    },
+    {
+     "source": "HKI002"
+    },
+    {
+     "source": "LAZ019"
+    },
+    {
+     "source": "YUN039"
+    },
+    {
+     "source": "PN07"
+    },
+    {
+     "source": "CRU013"
+    },
+    {
+     "source": "22994"
+    },
+    {
+     "source": "cth842"
+    },
+    {
+     "source": "HGDP00868"
+    },
+    {
+     "source": "Ajv58"
+    },
+    {
+     "source": "SS6004475"
+    },
+    {
+     "source": "Oase"
+    },
+    {
+     "source": "prs012WGC"
+    }
+   ],
+   "marthe_args": [],
+   "name": "real_karyotypes",
+   "panel_reads": "disjoint",
+   "protocol": "real_karyotypes",
+   "y_mismap": 0.0
+  }
+ ],
+ "dedup": "auto",
+ "depths": [
+  10,
+  30,
+  100,
+  300,
+  1000,
+  3000,
+  10000,
+  30000,
+  100000,
+  300000,
+  1000000
+ ],
+ "marthe_args": [],
+ "methods": [
+  "marthe_evid",
+  "KaryoRxRy",
+  "Ry",
+  "Rx",
+  "ChASM"
+ ],
+ "name": "realds_brewery",
+ "ref": null,
+ "reps": 8,
+ "sources": {
+  "22994": "${MARTHE_WORK}/manuscript/brewery/sources/wg_22994.npz",
+  "Ajv58": "${MARTHE_WORK}/manuscript/brewery/sources/wg_Ajv58_s0.22.npz",
+  "CRU001": "${MARTHE_WORK}/manuscript/brewery/sources/wg_CRU001.npz",
+  "CRU013": "${MARTHE_WORK}/manuscript/brewery/sources/wg_CRU013.npz",
+  "CRU024": "${MARTHE_WORK}/manuscript/brewery/sources/wg_CRU024.npz",
+  "ERE004": "${MARTHE_WORK}/manuscript/brewery/sources/wg_ERE004.npz",
+  "HGDP00868": "${MARTHE_WORK}/manuscript/brewery/sources/wg_HGDP00868_s0.07.npz",
+  "HKI002": "${MARTHE_WORK}/manuscript/brewery/sources/wg_HKI002.npz",
+  "LAZ019": "${MARTHE_WORK}/manuscript/brewery/sources/wg_LAZ019.npz",
+  "Oase": "${MARTHE_WORK}/manuscript/brewery/sources/wg_Oase.npz",
+  "PN07": "${MARTHE_WORK}/manuscript/brewery/sources/wg_PN07.npz",
+  "SS6004475": "${MARTHE_WORK}/manuscript/brewery/sources/wg_SS6004475_s0.012.npz",
+  "YUN039": "${MARTHE_WORK}/manuscript/brewery/sources/wg_YUN039.npz",
+  "cth842": "${MARTHE_WORK}/manuscript/brewery/sources/wg_cth842.npz",
+  "prs012WGC": "${MARTHE_WORK}/manuscript/brewery/sources/wg_prs012WGC.npz"
+ }
+}

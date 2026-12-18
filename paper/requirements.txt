@@ -1,0 +1,7 @@
+# Python 3.8 (the published figures and tables were made with Python 3.8.8).
+# The figure and analysis scripts need these exact versions to reproduce the published output;
+# scipy >= 1.7 is required for scipy.stats.binomtest.
+numpy==1.22.1
+pandas==1.5.3
+matplotlib==3.5.1
+scipy==1.7.3

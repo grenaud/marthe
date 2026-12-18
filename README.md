@@ -34,8 +34,7 @@ Nothing is compiled.
     pip install numpy scipy pysam matplotlib     # or conda install -c bioconda pysam ...
     python3 marthe.py --help
 
-Mappability tracks come from GenMap ≥ 1.3 (https://github.com/cpockrandt/genmap; on this server
-`/home/ctools/GenMap-v1.3.0/genmap`).
+Mappability tracks come from GenMap ≥ 1.3 (https://github.com/cpockrandt/genmap).
 
 ## Quick start with test data
 
@@ -55,7 +54,7 @@ alt contigs, because those decide what is unique. The index is built once and re
 every K. Use `E=1` (one mismatch) for damaged ancient reads. The smallest K is the minimum
 usable fragment length.
 
-    G=/home/ctools/GenMap-v1.3.0/genmap
+    G=/path/genmap                            # GenMap binary
     REF=/path/hs37d5.fa                       # samtools faidx'ed
     $G index --version-check 0 -F $REF -I genmap_index
     for K in 35 50 75 100; do
@@ -902,9 +901,19 @@ pericentromeric bins are slightly under-counted. Whole-genome tracks do not have
   1q21.1 segment (×1.17-×1.85) is called a 1q21.1 duplication (6 of 17 without the screen); all
   such calls carry `small_event_without_baseline`. With a baseline none is.
 
+## Reproducing the manuscript
+
+The folder [`paper/`](paper/README.md) holds what the manuscript needs: the benchmark setup and
+specifications, the analysis scripts and the scripts that draw the figures. The per-draw and
+summary tables of every analysis, together with the reference bundles, are archived at
+[10.5281/zenodo.25254250](https://doi.org/10.5281/zenodo.25254250). All figures can be redrawn
+from these tables without rerunning the benchmarks; see `paper/README.md`.
+
 ## Citation and license
 
 Please cite marthe with the metadata in `CITATION.cff` (GitHub shows it under "Cite this
-repository"). The archived release has the DOI
+repository"). The archived releases share the concept DOI
+[10.5281/zenodo.25245768](https://doi.org/10.5281/zenodo.25245768), which always resolves to the
+latest version; the first archived version, 2.0.0, has the DOI
 [10.5281/zenodo.25245769](https://doi.org/10.5281/zenodo.25245769). marthe is released under the
 MIT license (`LICENSE`).

@@ -1,0 +1,26 @@
+# hs37d5 brewery realignments of the benchmark read pools (run_queue.sh): the bwa pool BAMs
+# (01_pools_bwa; identical reads), the realds libraries that are not BWA-pool BAMs, and the two
+# baseline-training libraries never aligned whole (ATP2, irk034: ~30 M-read subsamples).
+# LIB<TAB>BAM<TAB>SS<TAB>SUBFRAC<TAB>OUT_DIR   (SUBFRAC: read-name subsample samtools -s 7<frac>
+# before alignment, - = none; OUT_DIR/hs37d5/LIB.bam is written; pools.jobs reads it there).
+ERE004	${MARTHE_DATA}/empirical_t21/downloads/ERR12448919/ERE004_ss.A0101_rmdup.bam	1	-	${MARTHE_WORK}/brewery/aligned_c01
+CRU024	${MARTHE_DATA}/empirical_t21/downloads/ERR12448918/CRU024_ss.A0101_rmdup.bam	1	-	${MARTHE_WORK}/brewery/aligned_c01
+CRU013	${MARTHE_DATA}/empirical_t21/downloads/ERR12448917/CRU013_ss.A0101_rmdup.bam	1	0.6	${MARTHE_WORK}/brewery/aligned_c01
+PN07	${MARTHE_DATA}/empirical_t21/downloads/ERR4304572/PN07-B-EX3.trimmed25bp25q.sorted.grouped.duprm.indel.bam	0	0.45	${MARTHE_WORK}/brewery/aligned_c01
+cth842	<cth842 BAM: ENA project PRJEB39316>	0	-	${MARTHE_WORK}/brewery/aligned_c01
+wg_Ajv58_s0.22	${MARTHE_WORK}/bench/sources/wg_Ajv58_s0.22.bam	0	-	${MARTHE_WORK}/brewery/aligned_c01
+wg_Labrana_s0.08	${MARTHE_WORK}/bench/sources/wg_Labrana_s0.08.bam	0	-	${MARTHE_WORK}/brewery/aligned_c01
+wg_Bichon_s0.04	${MARTHE_WORK}/bench/sources/wg_Bichon_s0.04.bam	0	-	${MARTHE_WORK}/brewery/aligned_c01
+wg_sim_Down	${MARTHE_WORK}/bench/sources/wg_sim_Down.bam	0	-	${MARTHE_WORK}/brewery/aligned_c01
+wg_sim_klinefelter	${MARTHE_WORK}/bench/sources/wg_sim_klinefelter.bam	0	-	${MARTHE_WORK}/brewery/aligned_c01
+wg_sim_Turner	${MARTHE_WORK}/bench/sources/wg_sim_Turner.bam	0	-	${MARTHE_WORK}/brewery/aligned_c01
+wg_sim_XYY	${MARTHE_WORK}/bench/sources/wg_sim_XYY.bam	0	-	${MARTHE_WORK}/brewery/aligned_c01
+wg_sim_criduchat	${MARTHE_WORK}/bench/sources/wg_sim_criduchat.bam	0	-	${MARTHE_WORK}/brewery/aligned_c01
+wg_sim_nonAffectedFemale	${MARTHE_WORK}/bench/sources/wg_sim_nonAffectedFemale.bam	0	-	${MARTHE_WORK}/brewery/aligned_c01
+wg_sim_nonAffectedMale	${MARTHE_WORK}/bench/sources/wg_sim_nonAffectedMale.bam	0	-	${MARTHE_WORK}/brewery/aligned_c01
+wg_HGDP00868_s0.07	${MARTHE_WORK}/bench/sources/wg_HGDP00868_s0.07.bam	0	-	${MARTHE_WORK}/brewery/aligned_c01
+wg_HGDP00545_s0.03	${MARTHE_WORK}/bench/sources/wg_HGDP00545_s0.03.bam	0	-	${MARTHE_WORK}/brewery/aligned_c01
+wg_HGDP01224_s0.3	${MARTHE_WORK}/bench/sources/wg_HGDP01224_s0.3.bam	0	-	${MARTHE_WORK}/brewery/aligned_c01
+wg_SS6004475_s0.012	${MARTHE_WORK}/bench/sources/wg_SS6004475_s0.012.bam	0	-	${MARTHE_WORK}/manuscript/brewery/aligned
+ATP2_s0.11	<source BAM of ATP2>	0	0.11	${MARTHE_WORK}/manuscript/brewery/aligned
+irk034_s0.06	<source BAM of irk034>	0	0.06	${MARTHE_WORK}/manuscript/brewery/aligned
