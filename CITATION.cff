@@ -12,6 +12,9 @@ identifiers:
     value: "10.5281/zenodo.25245768"
     description: "Concept DOI: all versions of marthe; resolves to the latest version"
   - type: doi
+    value: "10.5281/zenodo.25392548"
+    description: "Version 2.0.1, the version described in the manuscript"
+  - type: doi
     value: "10.5281/zenodo.25245769"
     description: "Version 2.0.0, the first archived version"
   - type: doi

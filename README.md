@@ -914,6 +914,7 @@ from these tables without rerunning the benchmarks; see `paper/README.md`.
 Please cite marthe with the metadata in `CITATION.cff` (GitHub shows it under "Cite this
 repository"). The archived releases share the concept DOI
 [10.5281/zenodo.25245768](https://doi.org/10.5281/zenodo.25245768), which always resolves to the
-latest version; the first archived version, 2.0.0, has the DOI
-[10.5281/zenodo.25245769](https://doi.org/10.5281/zenodo.25245769). marthe is released under the
-MIT license (`LICENSE`).
+latest version. Version 2.0.1, the one described in the manuscript, has the DOI
+[10.5281/zenodo.25392548](https://doi.org/10.5281/zenodo.25392548); the first archived version,
+2.0.0, has the DOI [10.5281/zenodo.25245769](https://doi.org/10.5281/zenodo.25245769). marthe is
+released under the MIT license (`LICENSE`).
