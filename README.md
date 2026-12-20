@@ -11,7 +11,7 @@
 config file (unaffected female/male, trisomies, sex-chromosome aneuploidies, microdeletions,
 arm-level gains/losses). It is built for ancient DNA at a few thousand to a few million fragments.
 
-How it works, in short (details: `docs/karyotype_model_spec.tex`, `docs/design.md`):
+How it works, in short (details: `docs/design.md` and the manuscript; `docs/karyotype_model_spec.tex` is the original specification, written before the implementation):
 
 * Each fragment is counted once, in the bin holding its leftmost reference position, and in a
   stratum given by its exact length and its reference GC. Single-end reads that reach the
@@ -108,7 +108,8 @@ the GenMap files.
   class; 0-based half-open). Fragments starting in excluded sequence are reported as
   `not_unique` (or `outside_bins`). Bundles made before the table existed are still valid.
 * Runtime for hs37d5: about 95 min single-threaded, or 12–15 min with `-t 8` (about 1.5 GB per
-  process). The bundle is about 70 MB plus about 30 MB per K.
+  process). The compressed bundle is about 50 MB plus 3–43 MB per K, falling roughly as 1/K (223 MB for hs37d5
+  with the eight default K values).
 * `--maxlen` (default 1000) is the longest fragment length in the length grid.
 * The `M` of truncated single-end reads (one table per read length) is computed on first use
   and cached next to the bundle as `*.trunc_R<R>.npz`, or in `--cache`. This takes about 8 min

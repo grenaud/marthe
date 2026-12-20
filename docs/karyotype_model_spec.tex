@@ -4,11 +4,28 @@
 \usepackage[T1]{fontenc}
 \setlist{itemsep=2pt,topsep=4pt}
 \newcommand{\dk}{d_k}
-\title{Karyotype inference at ultra-low coverage:\\ model specification}
+\title{Karyotype inference at ultra-low coverage:\\ original model specification}
 \author{}
 \date{December 6, 2026}
 \begin{document}
 \maketitle
+
+\begin{center}
+\fbox{\parbox{0.92\textwidth}{\small\textbf{Historical document.} This is the design
+specification written before the model was implemented (December 6, 2026), amended during
+implementation. It defines the core likelihood, the stray-fragment and contamination
+components and the screen of aberrant bins and regions (the last added during implementation;
+it refers to bins, segments and $\sigma_c$, which are defined in the manuscript and in
+\texttt{docs/design.md}). It predates several parts of the model in marthe 2.0: the
+Y-specific stray component $\varepsilon_Y$; mappable positions taken from GenMap uniqueness
+tracks (this document leaves the source of $M$ open); the baseline correction learned from
+euploid libraries; the region-level random effects ($\sigma_c$, $\omega_r$) integrated by a
+Laplace approximation; a Dirichlet-multinomial on bin counts instead of region totals; and the
+scaling of the X-aneuploidy prior ($S_X$). The model as implemented is described in the Methods
+of the marthe manuscript, with implementation details in \texttt{docs/design.md} and
+\texttt{README.md}; where this document differs from them, the code and those descriptions are
+authoritative.}}
+\end{center}
 
 \section{Purpose and scope}
 

@@ -1,7 +1,7 @@
 # marthe v2 — design (authoritative for implementation)
 
-Read together with: `karyotype_model_spec.tex` (core model), `notes/spec_review.md` (amendments),
-`notes/oldcode.md` (config grammar), `notes/genmap.md` (mappability), `notes/data_inventory.md`, `notes/chasm.md`.
+Read together with: `karyotype_model_spec.tex` (the original core model, written before the
+implementation) and `spec_review.md` (amendments).
 Where this file and the spec disagree, this file wins.
 
 ## 0. Constraints
@@ -36,7 +36,7 @@ marthe.py baseline --bundle BUNDLE -o BUNDLE.baseline.npz [--sex S=F|M ...] [--m
   input (or `--cache DIR`). The mappability track is **required**: refuse to run without it, with a clear
   message showing the GenMap commands to produce one.
 - Accepted GenMap inputs: a directory or files produced by `genmap map` with `-fs -r` (`*.freq8`, raw uint8),
-  `-bg` (bedgraph), `-w` (wig), or our packed npz (`K{K}_E{E}.mask.npz`, see notes/genmap.md). Several K may be
+  `-bg` (bedgraph), `-w` (wig), or our packed npz (`K{K}_E{E}.mask.npz`, see `marthelib/genmap.py`). Several K may be
   given; K is read from the file name / an explicit `--genmap K=path` form. A position is mappable for length L
   iff the value at that position in the track with the largest K ≤ L equals 1. If no K ≤ L exists the fragment
   length is not usable (min length = smallest K).
@@ -115,7 +115,7 @@ parallel (`-t`), vectorised numpy, for every Lgrid value.
   stream the whole file at level 0 with optional `--max-frags` early stop disabled (would bias).
 
 ## 6. Karyotypes
-- Config grammar = old karyokan grammar (see notes/oldcode.md), fixed parser, plus:
+- Config grammar = old karyokan grammar (see the comments of `data/homo_sapiens.cfg`), fixed parser, plus:
   - coordinates may be cytoband expressions: `5:pter-p15.2d`, `7q11.23d`, `22qD`, `5pd`; or explicit
     `chr:start-end` which then requires a `build:` header line in the config.
   - `DD` (two extra copies) allowed (dosage +1.0).

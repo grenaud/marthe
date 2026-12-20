@@ -118,6 +118,6 @@ in the Zenodo results archive):
         --bench brewery_full=$MS/brewery/full/bench_blbrew/bench.tsv \
         --bench brewery_realds=$MS/brewery/realds/bench_blbrew/bench.tsv -o chasm_threshold.tsv
 
-On the manuscript's inputs, the confident wrong calls fall from 457 to 344 (ChASM; X0 truths 31 to
+On the manuscript's inputs, the confident wrong calls fall from 456 to 343 (ChASM; X0 truths 31 to
 9) and from 389 to 349 (ChASM_ext) on the simulations and the empirical samples with in-silico
 karyotypes, and from 97 to 80 (ChASM_ext) on the libraries with known karyotypes.
