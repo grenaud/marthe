@@ -132,6 +132,19 @@ def test_chasm_counts_filters(fake_sources):
     assert Me.chasm_names_ok(s)
 
 
+def test_chasm_probabilities_survive_threshold_reanalysis():
+    for low, cutoff in [(0.94996, 0.95), (0.98996, 0.99)]:
+        for pa, ps in [(low, 1.0), (1.0, low), (cutoff, cutoff)]:
+            row = Me.chasm_row(dict(sca_call="XY", autosomal_call="Trisomy 21",
+                                    automsomal_maxP=str(pa), sca_maxP=str(ps),
+                                    sca_total="70000"), "XY+T21")
+            flags = dict(s.split("=", 1) for s in row["flags"].split(";") if "=" in s)
+            saved = float(flags["autoP"]), float(flags["scaP"])
+            assert saved == (pa, ps)
+            assert (min(saved) >= cutoff) == (min(pa, ps) >= cutoff)
+            assert row["confident"] == (min(saved) >= Me.CHASM_CONF)
+
+
 def test_chasm_row_conversion():
     r = {"sca_call": "XY", "autosomal_call": "Trisomy 21", "automsomal_maxP": "0.99",
          "sca_maxP": "0.97", "Posterior_XY": "0.97", "Posterior_21": "0.99", "Posterior_N": "0.01",

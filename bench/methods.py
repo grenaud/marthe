@@ -505,6 +505,7 @@ def chasm_row(r, truth, method="ChASM", extra_flags=()):
         flags.append("unusual")
     if r.get("C_call") == "Possible Contamination":
         flags.append("possible_contamination")
-    flags += ["autoP=%.4g" % pa, "scaP=%.4g" % ps]
+    # paper/analysis/chasm_threshold.py reuses these values for thresholding.
+    flags += ["autoP=%r" % pa, "scaP=%r" % ps]
     return _row(method, call, "%s|%s" % (sca, auto), pa >= CHASM_CONF and ps >= CHASM_CONF,
                 pa * ps, pt, 0 if math.isnan(tot) else tot, flags)
