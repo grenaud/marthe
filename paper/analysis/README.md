@@ -121,3 +121,12 @@ in the Zenodo results archive):
 On the manuscript's inputs, the confident wrong calls fall from 456 to 343 (ChASM; X0 truths 31 to
 9) and from 389 to 349 (ChASM_ext) on the simulations and the empirical samples with in-silico
 karyotypes, and from 97 to 80 (ChASM_ext) on the libraries with known karyotypes.
+
+The manuscript's tables hold the two maximum posteriors rounded to 4 significant digits (marthe
+up to 2.0.1); each is bounded by the interval its rounding allows, narrowed by the 6-digit
+`posterior_of_call`, and one correct ChASM call that these bounds cannot place on either side of
+0.99 is counted as not confident (column `undecided_0.99`). Benchmark tables written since keep
+the posteriors at full precision, and the script infers the precision of every value from the
+digits written, so their counts at 0.99 are exact (only a posterior written with at most 4 digits
+within 5e-5 of the threshold, such as exactly 0.99, can remain undecided).
+`test_chasm_threshold.py` (pytest) covers both formats.
