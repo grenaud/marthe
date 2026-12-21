@@ -413,5 +413,12 @@ class Input(object):
                 self.passthrough.close()
         finally:
             if self.af is not None:
-                self.af.close()
-                self.af = None
+                af, self.af = self.af, None
+                try:
+                    af.close()
+                except OSError:
+                    # Some pysam/htslib versions report a second failure on close
+                    # after a corrupt block. Keep the existing read error so the
+                    # CLI can write the failed sample's summary and exit 1.
+                    if self.passthrough is None or self.passthrough.input_error is None:
+                        raise
