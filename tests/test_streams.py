@@ -772,7 +772,11 @@ def test_consumer_reading_a_bit_of_a_small_output_from_a_fifo(env, tmp_path):
     t.start()
     code, _, err = run_cli(env, str(tmp_path / "x"), ["--bam-out", fifo], [env["bam"]])
     t.join(30)
-    assert code == 1 and "broken pipe" in err and "Traceback" not in err, err
+    assert code == 1 and "Traceback" not in err and "Exception ignored" not in err, err
+    # htslib can report a failed write without exposing EPIPE to pysam.
+    write_failed = ("writing --bam-out " + fifo + " failed after " in err
+                    and "sam_write1 failed with error code -1" in err)
+    assert "broken pipe" in err.lower() or write_failed, err
     assert got and len(got[0]) == 10
 
 
