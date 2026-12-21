@@ -518,7 +518,7 @@ def plot_ruleout(fl_n, cb_n, t_k, t_e, figdir, names=None, formats=("pdf", "png"
     ax.set_xlim(lim)
     ax.set_ylim(lim)
     FG.style(ax, ygrid=False)
-    ax.set_xlabel("predicted reads, n_needed_euploid × N / n_used\n(median, correct euploid calls, N ≥ 1e3)")
+    ax.set_xlabel("reported reads, n_needed_euploid × N / n_used\n(median, correct euploid calls, N ≥ 1e3)")
     ax.set_ylabel("observed N at which 50 % of correct\neuploid calls are established")
     ax.legend(handles=[Line2D([], [], color="#4d4d4d", lw=0, marker="o", ms=3.4, mfc="white", label="XX calls"),
                        Line2D([], [], color="#4d4d4d", lw=0, marker="o", ms=3.4, label="XY calls")],
