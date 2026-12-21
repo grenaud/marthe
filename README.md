@@ -342,9 +342,14 @@ Fragment rules:
   * `log10_bf_vs_unaffected`: log10 Bayes factor against the best unaffected karyotype. It
     does not depend on the priors.
   * `expected_log10_bf`: the expected log10 BF of the karyotype against its unaffected
-    counterpart if it were true, at this sample's N and fitted nuisance values.
-  * `callable`: whether that expected log BF exceeds ln 20. If not, the sample is too shallow
-    to detect this condition.
+    counterpart if it were true, at this sample's N (kept fragments, see the summary's `N`)
+    and fitted nuisance values. It is an approximation: N_eff·KL(p_k‖p_ref)/ln 10 of the bin
+    shares, with N_eff = N(1 + τ)/(N + τ), which is exact only for multinomial counts (τ = ∞)
+    and a moment-based approximation for the Dirichlet-multinomial; with region dispersion a
+    Gaussian approximation on the log region totals.
+  * `callable`: whether that expected log BF exceeds ln 20 (natural log; log10 20 ≈ 1.301 on
+    the scale of `expected_log10_bf`). If not, the sample is too shallow to detect this
+    condition.
   * `testable`: whether the karyotype changes the dosage of at least one bin. If not, no
     amount of data can detect it on this reference.
 * `PREFIX.summary.tsv` has one row per BAM:
@@ -356,7 +361,8 @@ Fragment rules:
   * `p_male`: the summed posterior of the male karyotypes.
   * `equivalent_to_call`: karyotypes with identical dosage on every bin (for example
     `Cat_eye` and `Cat_eye_longarm` on hs37d5).
-  * `N`: kept fragments. Also `level`, `truncated_R` and `truncated_fraction`.
+  * `N`: kept fragments (after the read filters and the bin screen; fewer than the reads in
+    the BAM). Also `level`, `truncated_R` and `truncated_fraction`.
   * Posterior means of `eps` and `epsY`.
   * τ, as `log10_tau_finite` and `p_tau_inf`.
   * `mixture`: contamination or mosaicism, reported as the effective value (mixing with an
@@ -484,10 +490,13 @@ Fragment rules:
       conditions listed for a male call). In the last case `n_needed_euploid` and
       `log10_bf_vs_ruleout` are `-` as well.
     * `n_needed_euploid` (euploid calls only, else `-`): the power of the depth, not the
-      evidence. It is the smallest number of fragments N at which all the checked karyotypes
-      would reach an expected log BF of ln 20 against the called euploid, if each of them were
-      true, with the fitted nuisance values (τ, ε, εY, mixture, σ_c, ω_r) held fixed. This is
-      the computation of `expected_log10_bf` in `PREFIX.marthe.tsv` as a function of N. The
+      evidence. It is the smallest number of kept fragments N (the unit of the summary's `N`:
+      fragments after the read filters and the bin screen, not reads sequenced or sampled) at
+      which all the checked karyotypes would reach an expected log BF of ln 20 (natural log)
+      against the called euploid, if each of them were true, with the fitted nuisance values
+      (τ, ε, εY, mixture, σ_c, ω_r) held fixed. This is the computation of `expected_log10_bf`
+      in `PREFIX.marthe.tsv` as a function of N, so it inherits its approximation; read it as
+      an approximate depth, not a guarantee. The
       value is the first crossing on a log-spaced scan, refined by integer bisection: the
       expected log BF is not linear in N, and with region dispersion not necessarily
       monotone. `inf` means some checked karyotype can never reach ln 20 at these nuisance

@@ -3,13 +3,14 @@
 Files written per run (PREFIX given by ``--out``):
 
 * ``PREFIX.marthe.tsv``   one row per (sample, karyotype): prior, posterior, log10 BF against the
-  best unaffected karyotype, expected log10 BF, callable / testable flags.
+  best unaffected karyotype, approximate expected log10 BF, callable / testable flags.
 * ``PREFIX.summary.tsv``  one row per BAM: call, posterior, runner-up, P(male), N fragments, build,
   nuisance posterior means (eps, epsY, tau, mixture = contamination or mosaicism), QC flags,
   the prior-free log10 BF of the call against its best non-equivalent alternative and, for a
   euploid call, the rule-out of the common aneuploidies (not_excluded: those the observed
-  evidence does not exclude; n_needed_euploid: the depth at which all of them would be
-  excluded in expectation; log10_bf_vs_ruleout / ruleout_alternative: the weakest of them) and
+  evidence does not exclude; n_needed_euploid: the depth, in retained fragments, at which all
+  of them would be excluded in expectation (approximate expected log BF);
+  log10_bf_vs_ruleout / ruleout_alternative: the weakest of them) and
   unexplained_cnv_mb (Mb of large excluded stretches that look like a copy-number change no
   karyotype of the set fits; flag unexplained_cnv).
 * ``PREFIX.bins.tsv``     (``--bins``) observed and expected fragments per bin under the MAP
@@ -206,8 +207,10 @@ def rule_out(res, conds, rule_out_idx=None, D=None):
       (the weakest first; ties: karyotype order); '-' if none.
     * log10_bf_vs_ruleout / ruleout_alternative: the smallest of those BFs over all checked
       karyotypes and its karyotype (first in that order).
-    * n_needed_euploid (power, not evidence): the smallest N at which all checked karyotypes
-      would reach an EXPECTED log BF of ln 20 against e, at e's fitted nuisance values
+    * n_needed_euploid (power, not evidence): the smallest N (retained fragments, after the
+      read filters and the bin screen; not sampled reads) at which all checked karyotypes
+      would reach an (approximate) EXPECTED log BF of ln 20 against e, at e's fitted nuisance
+      values
       (model.n_needed_vs_euploid; inf: never); binding: the karyotype that binds there; '-'
       without res.elbf_state.
     * flag (euploid_not_established): not_excluded is not empty.

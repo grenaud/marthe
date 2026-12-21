@@ -31,7 +31,10 @@ the karyotype prior cancels in every BF):
 * ``n_needed_euploid`` (power; format 2 only, NA for format 1): the stored joint value of the
   whole stored set (``n_needed_euploid``), or for a --rule-out subset the largest
   per-karyotype value (``n_needed_k``; the joint value equals it whenever the expected log BF
-  grows with N, as it does without region dispersion).  The expected log BFs are those of the
+  grows with N, as it does without region dispersion).  In retained fragments (the unit of
+  n_used, after marthe's read filters and bin screen), not in sampled reads (the draw's N);
+  computed from the approximate expected log BF (natural log, target ln 20) of
+  model.elbf_vs_euploid.  The expected log BFs are those of the
   sidecar's inference (policy D): the nuisance values are the euploid's MAP values and
   sigma_c's posterior mean under D.  For a policy other than D it is an approximation of what
   ``marthe.py call`` with that policy reports (the karyotype prior does not enter it; the epsY

@@ -416,10 +416,14 @@ covers, e.g., `work/bench/results/full_v1_evid`, `work/manuscript/lowN/bench` an
   - `equiv_class` (K,): the dosage-equivalence classes on the bins the model used;
   - `ruleout_set` (K,): the rule-out karyotypes;
   - `euploid_index` (2,) = [unaffectedfemale, unaffectedmale];
-  - `elbf_euploid` (2, K): the expected log BF (nats) of every karyotype against each euploid,
-    at the draw's N and that euploid's own MAP nuisance values;
+  - `elbf_euploid` (2, K): the approximate expected log BF (nats) of every karyotype against
+    each euploid, at the draw's N and that euploid's own MAP nuisance values
+    (`model.elbf_vs_euploid`: N_eff·KL of the bin shares, or Gaussian on the region totals);
   - `n_needed_k` (2, K): the N needed per rule-out karyotype of that sex;
   - `n_needed_euploid` (2,): the N needed for all of them.
+  - N here is in retained fragments (the fragments marthe keeps after its read filters and
+    the bin screen, `n_used`), not in sampled reads (the draw's depth `N` of the benchmark
+    tables): compare `n_needed_euploid` with `n_used`.
 - Under D these keys reproduce the CLI exactly. Under another policy, n_needed uses D's
   nuisance fit, which is an approximation: the εY weights may move the euploid's MAP εY, and
   the karyotype posterior moves σ_c's posterior mean. `tests/test_ruleout_bench.py` checks it

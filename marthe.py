@@ -1647,7 +1647,8 @@ def build_parser():
                                                       screen_mod.CNV_FLAG_GAIN))
     c.add_argument("--rule-out", type=_names, default=None, metavar="NAME[,NAME...]|none",
                    help="common aneuploidies a euploid call is checked against (summary columns "
-                   "not_excluded, log10_bf_vs_ruleout, ruleout_alternative, n_needed_euploid, "
+                   "not_excluded, log10_bf_vs_ruleout, ruleout_alternative, n_needed_euploid "
+                   "(retained fragments, from an approximate expected log BF), "
                    "flag euploid_not_established; excluded: the data favor the call by at least "
                    "20:1, prior removed): karyotype "
                    "names of the config, a name without _m/_f standing for both sexes of an "

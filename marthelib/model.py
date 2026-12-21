@@ -1540,7 +1540,8 @@ class InferenceResult:
     expected_n_b: np.ndarray
     callable: np.ndarray
     marginal_loglik: np.ndarray
-    expected_log_bf: np.ndarray = None
+    expected_log_bf: np.ndarray = None  # approximate expected log BF (nats) of k against
+                                        # ref_index[k] if k were true, at N retained fragments
     map_nuisance: Dict[str, float] = field(default_factory=dict)
     ref_index: np.ndarray = None
     is_unaffected: np.ndarray = None
@@ -1682,7 +1683,18 @@ def _n_eff(N: float, tau: float) -> float:
 
 
 def _expected_log_bf(P: np.ndarray, ref: np.ndarray, N: float, tau: float) -> np.ndarray:
-    """Expected log BF of k vs ref[k] when k is true: N_eff * KL(p_k || p_ref)."""
+    """Approximate expected log BF (natural log) of k vs ref[k] when k is true:
+    N_eff * KL(p_k || p_ref), with the nuisance values fixed (P: the bin shares at them).
+
+    N counts retained fragments (the fragments of the kept bins, after the read filters and the
+    bin screen; not sampled or sequenced reads), and N_eff = N (1 + tau) / (N + tau) (_n_eff).
+    Exact for fixed multinomial shares (tau = inf, N_eff = N): the expected log likelihood
+    ratio of N multinomial draws.  At finite tau it is a moment-based approximation to the
+    divergence of the Dirichlet-multinomial count models (the multinomial divergence with N
+    replaced by N_eff), not that divergence itself: for two bins, N = 1000, tau = 100 and
+    shares 0.15 against 0.10 the exact beta-binomial KL is 1.033 nats and this gives 1.123
+    (0.10 against 0.15: 1.138 and 1.000).  Output only (callable, expected_log10_bf); the
+    region-model counterpart is _region_diagnostics."""
     Q = P[ref]
     with np.errstate(divide="ignore", invalid="ignore"):
         terms = np.where(P > 0, P * (np.log(P) - np.log(Q)), 0.0)
@@ -1691,11 +1703,14 @@ def _expected_log_bf(P: np.ndarray, ref: np.ndarray, N: float, tau: float) -> np
 
 def _region_diagnostics(P: np.ndarray, ref: np.ndarray, k_map: int, rd: "_RegionDispersion",
                         N: float, tau: float, sigma: float):
-    """Expected log BF and region residuals under the region-dispersion model.
+    """Approximate expected log BF (natural log) and region residuals under the
+    region-dispersion model (the counterpart of _expected_log_bf; output only).
 
-    With region effects the karyotypes are compared on the region totals only, with a
-    region variance f_tau / mu_r + sigma_c^2 + omega_r^2 (sigma_c: its posterior mean)
-    on the log scale, so the expected log BF of k against ref[k] when k is true is the
+    A Gaussian approximation on the log region totals, not the exact expected log BF of the
+    region model; N counts retained fragments (after the read filters and the bin screen, not
+    sampled reads).  With region effects the karyotypes are compared on the region totals
+    only, with a region variance f_tau / mu_r + sigma_c^2 + omega_r^2 (sigma_c: its
+    posterior mean) on the log scale, so the expected log BF of k against ref[k] when k is true is the
     Gaussian one, 1/2 [sum a x^2 - (sum a x)^2 / sum a] (flat intercept), with
     x_r = log((mu_kr + 1/2) / (mu_ref,r + 1/2)) and a_r = 1 / (f / (max(mu_kr, mu_ref,r)
     + 1/2) + sigma^2 + omega_r^2).  region_z: standardised residuals
@@ -1763,11 +1778,13 @@ def euploid_elbf_state(terms, ll, G: Grids, mix_lp, stray_k, is_unaff, k_map, P,
 
 
 def elbf_vs_euploid(state: dict, e: int, ks=None, N=None) -> np.ndarray:
-    """Expected log BF (natural log) of karyotypes ``ks`` (default: all) against the unaffected
-    karyotype ``e`` if k were true, at ``N`` fragments (default: the sample's; a scalar or a
-    1-D array of n values), the nuisance values fixed at e's MAP values (euploid_elbf_state).
-    The formulas of _expected_log_bf (N_eff(N, tau) KL) and _region_diagnostics (Gaussian on
-    the region totals with variance f_tau / (mu + 1/2) + sigma_c^2 + omega_r^2).  Returns
+    """Approximate expected log BF (natural log) of karyotypes ``ks`` (default: all) against the
+    unaffected karyotype ``e`` if k were true, at ``N`` retained fragments (default: the
+    sample's; a scalar or a 1-D array of n values; fragments after the read filters and the bin
+    screen, not sampled reads), the nuisance values fixed at e's MAP values
+    (euploid_elbf_state).  The approximations of _expected_log_bf (N_eff(N, tau) KL: exact
+    only for fixed multinomial shares) and _region_diagnostics (Gaussian on the region totals
+    with variance f_tau / (mu + 1/2) + sigma_c^2 + omega_r^2).  Returns
     (len(ks),) for a scalar N, else (n, len(ks))."""
     eu = state["euploids"][int(e)]
     scalar = N is None or np.ndim(N) == 0
@@ -1794,9 +1811,11 @@ def elbf_vs_euploid(state: dict, e: int, ks=None, N=None) -> np.ndarray:
 
 def n_needed_vs_euploid(state: dict, e: int, ks, target: float = LN20,
                         n_max: float = N_NEEDED_MAX):
-    """Smallest number of fragments N (an integer >= 1) at which every karyotype of ``ks`` has
-    an expected log BF >= ``target`` against the unaffected karyotype ``e`` (elbf_vs_euploid,
-    the nuisance values held at their fitted values), and the karyotype that binds there (the
+    """Smallest number of retained fragments N (an integer >= 1; fragments after the read
+    filters and the bin screen, as the sample's N, not sampled reads) at which every karyotype
+    of ``ks`` has an approximate expected log BF (natural log; default target ln 20) >=
+    ``target`` against the unaffected karyotype ``e`` (elbf_vs_euploid, the nuisance values
+    held at their fitted values), and the karyotype that binds there (the
     smallest expected log BF at that N).  (inf, k) when some karyotype stays below the target
     up to ``n_max`` (k: the smallest at n_max): untestable (identical dosage on the bins used)
     or saturated (finite tau: N_eff -> 1 + tau; under the region model the region variance

@@ -129,7 +129,10 @@ parallel (`-t`), vectorised numpy, for every Lgrid value.
   birth of its sex, so its prior is incidence×P(sex) too (the old code, and marthe until 2026-12-15, used the
   incidence itself, twice its share of births); unaffected M/F = P(sex) minus the conditions of that sex.
 - **Callability**: for each condition, the expected log BF against its unaffected counterpart at the sample's N
-  under the fitted nuisance parameters; flag `callable=no` when it cannot exceed log(20) on average.
+  (retained fragments, after the read filters and the bin screen, not sampled reads) under the fitted nuisance
+  parameters; flag `callable=no` when it cannot exceed log(20) on average (natural log). The expected log BF is an
+  approximation: N_eff KL of the bin shares (exact only for multinomial counts, moment-based under the
+  Dirichlet-multinomial), or a Gaussian approximation on the region totals under region dispersion.
 
 ## 7. Likelihood (spec + review amendments)
 For karyotype k, mixture fraction c with partner k' ∈ {XX, XY}, strays ε (genome-wide, ∝ M) and ε_Y
