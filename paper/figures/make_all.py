@@ -46,26 +46,76 @@ def read(path):
 
 
 # ---------------------------------------------------------------- figures
+DRAW_KEY = ["dataset", "library", "case", "N", "rep"]
+ALIGNER_DIR = {"brewery": "main_brewery", "bwa": "supplement_bwa"}
+
+
+def with_draw_columns(R, dr):
+    """draws_ruleout.tsv with n_used and soft_truth: the 2.0.0 results lack them, so they are merged in
+    from draws_all_new.tsv of the same alignment (the same draws, one row each)."""
+    if "n_used" in dr and "soft_truth" in dr:
+        return dr
+    parts = []
+    for al, sub in ALIGNER_DIR.items():
+        d = read(os.path.join(R, sub, "draws_all_new.tsv"))[DRAW_KEY + ["n_used", "soft_truth"]]
+        x = dr[dr["aligner"] == al].drop(columns=["n_used", "soft_truth"], errors="ignore")
+        for t in (d, x):
+            t["library"] = t["library"].astype(str)
+        parts.append(x.merge(d, on=DRAW_KEY, how="left", validate="one_to_one"))
+    out = pd.concat(parts, ignore_index=True)
+    if len(out) != len(dr) or out["n_used"].isna().any():
+        raise SystemExit("draws_ruleout.tsv and draws_all_new.tsv do not hold the same draws")
+    return out
+
+
+def nn_truth_in_reads(R, t_k):
+    """Fig. S5, left and middle: the depth needed to rule out the truth karyotype in sampled reads.
+    ruleout_analysis.power_tables() writes it (nn_truth_reads_median, the median of the per-draw
+    conversion n_needed * N / n_used) from the read-pool power table, which is not in the results.
+    The 2.0.0 results hold only the median in fragments (nn_truth_median); it is then converted with
+    the median retention n_used / N of the same draws (brewery, aneuploid truth, N >= 1e4), which
+    differs from the per-draw median by 3.3 % (adna_empirical 45,X), 2.6 % (adna_empirical 47,XXY)
+    and at most 0.4 % for the other dataset x truth sets."""
+    if "nn_truth_reads_median" in t_k:
+        return t_k
+    print("make_all: %s has no nn_truth_reads_median (results 2.0.0); converting nn_truth_median with the "
+          "median retention of the same draws" % "n_needed_vs_Nstar_N50_by_dataset_truth.tsv")
+    d = read(os.path.join(R, "main_brewery", "draws_all_new.tsv"))
+    d = d[(d["N"] >= 1e4) & (d["status"] == "ok") & ~d["truth"].isin(["XX", "XY"])]
+    ret = (d["n_used"] / d["N"]).groupby([d["dataset"], d["truth"]]).median().rename("retention_median")
+    t_k = t_k.drop(columns=["retention_median"], errors="ignore").merge(
+        ret.reset_index(), on=["dataset", "truth"], how="left", validate="one_to_one")
+    t_k["nn_truth_reads_median"] = t_k["nn_truth_median"] / t_k["retention_median"]
+    return t_k
+
+
 def ruleout_inputs(R, stored=False):
     """The four tables plotted by ruleout_analysis.plot_ruleout().  The summary tables in ruleout/ are
     stored with 4 significant digits, so by default they are recomputed (as ruleout_analysis.main() does)
-    from the per-draw table ruleout/draws_ruleout.tsv and main_brewery/t2_evidence_rate.tsv, which give
-    them at full precision.  Only nn_truth_median (R3, left panels) needs the read-pool power table,
-    which is not in the results; it is taken from n_needed_vs_Nstar_N50_by_dataset_truth.tsv.
-    stored=True: use the four stored tables as they are."""
+    from the per-draw table ruleout/draws_ruleout.tsv (with n_used and soft_truth of
+    main_brewery/draws_all_new.tsv) and main_brewery/t2_evidence_rate.tsv, which give them at full
+    precision.  Only the depth needed to rule out the truth karyotype (R3, left panels) needs the
+    read-pool power table, which is not in the results; it is taken from
+    n_needed_vs_Nstar_N50_by_dataset_truth.tsv (nn_truth_in_reads).
+    stored=True: use the four stored tables as they are; a stored Fig. S5 table of the 2.0.0 results,
+    whose right panel divides reads by fragments, is recomputed from the per-draw table instead."""
     import ruleout_analysis as RA
     ro = os.path.join(R, "ruleout")
-    t_k = read(os.path.join(ro, "n_needed_vs_Nstar_N50_by_dataset_truth.tsv"))
+    t_k = nn_truth_in_reads(R, read(os.path.join(ro, "n_needed_vs_Nstar_N50_by_dataset_truth.tsv")))
+    fits = read(os.path.join(R, "main_brewery", "t2_evidence_rate.tsv"))
+    fits = fits[(fits["policy"] == "new") & fits["library"].isna()]
+    m = RA.draws_from_table(with_draw_columns(R, read(os.path.join(ro, "draws_ruleout.tsv"))))
     if stored:
+        t_e = read(os.path.join(ro, "established_depth_vs_n_needed_by_dataset_euploid.tsv"))
+        if "nn_euploid_reads_median" not in t_e:
+            print("make_all: stored established_depth_vs_n_needed_by_dataset_euploid.tsv is in mixed units "
+                  "(results 2.0.0); recomputed from draws_ruleout.tsv")
+            t_e = RA.established_vs_n_needed(m[m["aligner"] == "brewery"], fits)
         return (read(os.path.join(ro, "flag_by_group_N.tsv")),
-                read(os.path.join(ro, "confident_established_by_group_N.tsv")), t_k,
-                read(os.path.join(ro, "established_depth_vs_n_needed_by_dataset_euploid.tsv")))
-    m = RA.draws_from_table(read(os.path.join(ro, "draws_ruleout.tsv")))
+                read(os.path.join(ro, "confident_established_by_group_N.tsv")), t_k, t_e)
     me = RA.with_emp_all(m)
     fl_n = RA.flag_table(me, ["aligner", "group", "N"])
     cb_n = RA.combined_table(me, ["aligner", "group", "N"])
-    fits = read(os.path.join(R, "main_brewery", "t2_evidence_rate.tsv"))
-    fits = fits[(fits["policy"] == "new") & fits["library"].isna()]
     t_e = RA.established_vs_n_needed(m[m["aligner"] == "brewery"], fits)
     f = fits[["dataset", "truth", "N_star_mean", "N50_acc"]].rename(columns={"N_star_mean": "N_star", "N50_acc": "N50"})
     t_k = t_k.drop(columns=["N_star", "N50"]).merge(f, on=["dataset", "truth"], how="left", validate="one_to_one")

@@ -15,6 +15,14 @@ Outputs: <out>/tables/*.tsv (+ .md), <out>/figures/R*.{pdf,png}.
 The plots (R1-R3 = manuscript Fig. 6, S4, S5) are plot_ruleout(), which needs only the tables
 flag_by_group_N, confident_established_by_group_N, n_needed_vs_Nstar_N50_by_dataset_truth and
 established_depth_vs_n_needed_by_dataset_euploid (paper/figures/make_all.py).
+
+Units.  The depth N of the benchmark (and N*, N50 and the observed depths derived from it) counts
+the reads sampled for a draw.  n_needed_euploid and nn_truth count retained fragments, the N of the
+likelihood (marthelib/model.py n_needed_vs_euploid), which is the draw's n_used: reads that fail the
+filters or fall in unused bins are not counted.  Every comparison of the two is made in reads: a
+draw's n_needed is converted with its own retention, n_needed * N / n_used (columns *_reads), so
+that libraries with different retention (0.2 to 0.98 in the benchmark) can be pooled.  The
+fragment-scale counterparts (crossing against the median n_used of each depth) are kept as checks.
 """
 import argparse
 import os
@@ -98,6 +106,16 @@ def load(al):
     m["truth_is_weakest"] = m["ro_alt_label"] == m["truth"]
     m["nn"] = pd.to_numeric(m["n_needed_euploid"].replace("-", np.nan), errors="coerce")
     m["lbf_ro"] = pd.to_numeric(m["log10_bf_vs_ruleout"].replace("-", np.nan), errors="coerce")
+    add_retention(m)
+    return m
+
+
+def add_retention(m):
+    """Retention of each draw, ret = n_used / N (retained fragments per sampled read; NaN without
+    fragments), and n_needed_euploid converted to sampled reads, nn_reads = nn / ret (see Units)."""
+    used = pd.to_numeric(m["n_used"], errors="coerce")
+    m["ret"] = (used / m["N"]).where(used > 0)
+    m["nn_reads"] = m["nn"] / m["ret"]
     return m
 
 
@@ -206,6 +224,9 @@ def power_tables(m):
                 validate="one_to_one")
     x["nn_eup_truthsex"] = np.where(x["tsex"] == "F", x["nn_euploid_XX"], x["nn_euploid_XY"])
     x["binding_truthsex"] = np.where(x["tsex"] == "F", x["binding_XX"], x["binding_XY"])
+    # the power table counts retained fragments; *_reads: converted with the draw's retention (Units)
+    x["nn_truth_reads"] = x["nn_truth"] / x["ret"]
+    x["nn_eup_truthsex_reads"] = x["nn_eup_truthsex"] / x["ret"]
     # (a) n_needed_euploid of euploid calls vs N (ruleout.py column), by group; and calibration of the flag
     rows = []
     for (g, n), s in with_emp_all(x).groupby(["group", "N"]):
@@ -216,18 +237,21 @@ def power_tables(m):
         r["median_nn_corr_eup"] = c.loc[f, "nn"].median()
         r["q25_nn_corr_eup"] = c.loc[f, "nn"].quantile(0.25)
         r["q75_nn_corr_eup"] = c.loc[f, "nn"].quantile(0.75)
+        r["median_nn_reads_corr_eup"] = c.loc[f, "nn_reads"].median()
         r["frac_inf_nn_corr_eup"] = (~f).mean() if len(c) else np.nan
-        r["frac_N_ge_nn_corr_eup"] = (c["N"] >= c["nn"]).mean() if len(c) else np.nan
+        # the draw has reached n_needed: n_used >= n_needed (fragments), i.e. N >= nn_reads
+        r["frac_used_ge_nn_corr_eup"] = (c["n_used"] >= c["nn"]).mean() if len(c) else np.nan
         r["frac_established_corr_eup"] = (~c["flag"]).mean() if len(c) else np.nan
-        # agreement of the expectation (N >= n_needed) with the observed flag
-        r["agree_pred_obs_corr_eup"] = ((c["N"] >= c["nn"]) == ~c["flag"]).mean() if len(c) else np.nan
+        # agreement of the expectation (n_used >= n_needed) with the observed flag
+        r["agree_pred_obs_corr_eup"] = ((c["n_used"] >= c["nn"]) == ~c["flag"]).mean() if len(c) else np.nan
         r["n_wrong_eup"] = len(w)
         r["median_nn_wrong_eup"] = w["nn"].median()
-        r["frac_N_ge_nn_wrong_eup"] = (w["N"] >= w["nn"]).mean() if len(w) else np.nan
+        r["frac_used_ge_nn_wrong_eup"] = (w["n_used"] >= w["nn"]).mean() if len(w) else np.nan
         rows.append(r)
     t_n = pd.DataFrame(rows)
     # (b) per dataset x truth: n_needed of the truth karyotype (against the euploid of its sex) and the
-    #     joint n_needed_euploid of that sex, median over draws at N >= 1e4 (stable nuisance fit), vs N*, N50
+    #     joint n_needed_euploid of that sex, median over draws at N >= 1e4 (stable nuisance fit), vs N*, N50;
+    #     the ratios to N* and N50 are in reads (nn_truth_reads_median: median of the per-draw conversion)
     fits = pd.read_csv(os.path.join(ROOTS["brewery"], "t2_evidence_rate.tsv"), **KW)
     fits = fits[(fits["policy"] == "new") & fits["library"].isna()]
     rows = []
@@ -237,19 +261,25 @@ def power_tables(m):
         r = dict(dataset=ds, group=lib.GROUP_OF[ds], truth=t, n_draws=len(s),
                  nn_truth_median=s["nn_truth"].median(), nn_truth_q25=s["nn_truth"].quantile(0.25),
                  nn_truth_q75=s["nn_truth"].quantile(0.75),
+                 retention_median=s["ret"].median(),
+                 nn_truth_reads_median=s["nn_truth_reads"].median(),
+                 nn_truth_reads_q25=s["nn_truth_reads"].quantile(0.25),
+                 nn_truth_reads_q75=s["nn_truth_reads"].quantile(0.75),
                  nn_euploid_sex_median=s["nn_eup_truthsex"].median(),
+                 nn_euploid_sex_reads_median=s["nn_eup_truthsex_reads"].median(),
                  binding_mode=s["binding_truthsex"].mode().iloc[0] if len(s) else "NA",
                  N_star=f["N_star_mean"].iloc[0] if len(f) else np.nan,
                  N50=f["N50_acc"].iloc[0] if len(f) else np.nan)
-        r["ratio_nn_truth_to_Nstar"] = r["nn_truth_median"] / r["N_star"]
-        r["ratio_nn_truth_to_N50"] = r["nn_truth_median"] / r["N50"]
-        r["ratio_nn_euploid_to_N50"] = r["nn_euploid_sex_median"] / r["N50"]
+        r["ratio_nn_truth_to_Nstar"] = r["nn_truth_reads_median"] / r["N_star"]
+        r["ratio_nn_truth_to_N50"] = r["nn_truth_reads_median"] / r["N50"]
+        r["ratio_nn_euploid_to_N50"] = r["nn_euploid_sex_reads_median"] / r["N50"]
         rows.append(r)
     t_k = pd.DataFrame(rows)
     # (c) n_needed_k of the truth karyotype vs N (median over aneuploid-truth draws in the set), by group
     rows = []
     for (g, n), s in with_emp_all(x[~x["euploid_truth"] & x["nn_truth"].notna()]).groupby(["group", "N"]):
         rows.append(dict(group=g, N=n, n=len(s), median_nn_truth=s["nn_truth"].median(),
+                         median_nn_truth_reads=s["nn_truth_reads"].median(),
                          median_nn_euploid_truthsex=s["nn_eup_truthsex"].median()))
     t_kn = pd.DataFrame(rows)
     # (d) per dataset x sex of the euploid: joint n_needed_euploid by N (all draws of that truth sex)
@@ -257,6 +287,7 @@ def power_tables(m):
     for (ds, sx, n), s in x.groupby(["dataset", "tsex", "N"]):
         rows.append(dict(dataset=ds, euploid="XX" if sx == "F" else "XY", N=n, n=len(s),
                          median_nn_euploid=s["nn_eup_truthsex"].median(),
+                         median_nn_euploid_reads=s["nn_eup_truthsex_reads"].median(),
                          binding_mode=s["binding_truthsex"].mode().iloc[0]))
     t_dn = pd.DataFrame(rows)
     t_e = established_vs_n_needed(x, fits)
@@ -265,35 +296,57 @@ def power_tables(m):
 
 def established_vs_n_needed(x, fits):
     """(e) of power_tables(); x = brewery draws (load()), fits = brewery t2_evidence_rate, policy new, pooled."""
-    # (e) observed depth at which half of the correct euploid calls are established (no flag), per
-    #     dataset x euploid, vs the median n_needed_euploid of those calls (N >= 1e3: stable nuisance fit)
+    # (e) observed depth (sampled reads) at which half of the correct euploid calls are established
+    #     (no flag), per dataset x euploid, vs the median predicted depth of those calls in reads,
+    #     n_needed_euploid * N / n_used (N >= 1e3: stable nuisance fit).  controls = all: every source;
+    #     reference: only the sources of established karyotype (soft_truth False), for the dataset x
+    #     euploid sets that contain a soft truth (the libraries with known karyotypes: Oase, prs012WGC);
+    #     controls = <library>: each library of a set that pools several (pooling libraries of different
+    #     retention moves both medians).  The plot uses controls = all.
+    #     Fragment-scale check: crossing against the median n_used of each depth, vs the median n_needed.
     rows = []
-    for (ds, t), s in x[x["corr_eup"]].groupby(["dataset", "truth"]):
-        f = s.groupby("N")["flag"].apply(lambda v: 1 - v.mean())
-        r = dict(dataset=ds, group=lib.GROUP_OF[ds], euploid=t, n_draws=len(s),
-                 N_est50_obs=lib.interp_cross(f.index.values, f.values, 0.5),
-                 N_est90_obs=lib.interp_cross(f.index.values, f.values, 0.9),
-                 nn_euploid_median=s.loc[s["N"] >= 1e3, "nn"].median(),
-                 binding_mode=s.loc[s["N"] >= 1e3, "ruleout_alternative"].mode().iloc[0])
-        r["ratio_obs50_to_nn"] = r["N_est50_obs"] / r["nn_euploid_median"]
-        fs = fits[(fits["dataset"] == ds) & (fits["truth"].map(lib.truth_sex) == lib.truth_sex(t))
-                  & ~fits["truth"].str.contains("del5p")]   # in the rule-out set only
-        if len(fs):
-            k = fs["N50_acc"].idxmax()
-            r["slowest_aneuploidy"] = fs.loc[k, "truth"]
-            r["slowest_N50"] = fs.loc[k, "N50_acc"]
-            r["slowest_Nstar"] = fs.loc[k, "N_star_mean"]
-        rows.append(r)
+    c = x[x["corr_eup"]]
+    soft = c["soft_truth"].astype(bool) if "soft_truth" in c else pd.Series(False, index=c.index)
+    for (ds, t), s0 in c.groupby(["dataset", "truth"]):
+        sets = [("all", s0)]
+        if soft[s0.index].any():
+            sets.append(("reference", s0[~soft[s0.index]]))
+        if s0["library"].nunique() > 1:
+            sets += [(lb, s) for lb, s in s0.groupby("library")]
+        for ctl, s in sets:
+            a = s.groupby("N").agg(est=("flag", lambda v: 1 - v.mean()), used=("n_used", "median"))
+            h = s[s["N"] >= 1e3]
+            r = dict(dataset=ds, group=lib.GROUP_OF[ds], euploid=t, controls=ctl, n_draws=len(s),
+                     N_est50_obs=lib.interp_cross(a.index.values, a["est"].values, 0.5),
+                     N_est90_obs=lib.interp_cross(a.index.values, a["est"].values, 0.9),
+                     nn_euploid_reads_median=h["nn_reads"].median(),
+                     nn_euploid_median=h["nn"].median(),
+                     retention_median=h["ret"].median(),
+                     nfrag_est50_obs=lib.interp_cross(a["used"].values, a["est"].values, 0.5),
+                     binding_mode=h["ruleout_alternative"].mode().iloc[0])
+            r["ratio_obs50_to_nn"] = r["N_est50_obs"] / r["nn_euploid_reads_median"]
+            r["ratio_frag_obs50_to_nn"] = r["nfrag_est50_obs"] / r["nn_euploid_median"]
+            fs = fits[(fits["dataset"] == ds) & (fits["truth"].map(lib.truth_sex) == lib.truth_sex(t))
+                      & ~fits["truth"].str.contains("del5p")]   # in the rule-out set only
+            if len(fs):
+                k = fs["N50_acc"].idxmax()
+                r["slowest_aneuploidy"] = fs.loc[k, "truth"]
+                r["slowest_N50"] = fs.loc[k, "N50_acc"]
+                r["slowest_Nstar"] = fs.loc[k, "N_star_mean"]
+            rows.append(r)
     return pd.DataFrame(rows)
 
 
 def draws_from_table(dr):
     """The columns of load() that flag_table(), combined_table() and established_vs_n_needed() use,
     rebuilt from the per-draw table draws_ruleout.tsv written by main() (Zenodo: ruleout/); used by
-    paper/figures/make_all.py.  A draw without a rule-out row (no fragments) has NA rule-out columns."""
+    paper/figures/make_all.py.  A draw without a rule-out row (no fragments) has NA rule-out columns.
+    established_vs_n_needed() also needs n_used and soft_truth: in draws_ruleout.tsv from this version
+    on, else to be merged in from the draws_all_new.tsv of the same alignment (make_all.py does)."""
     m = dr.copy()
-    for c in ("correct", "euploid_truth", "truth_in_set", "eupc", "conf", "flag", "truth_in_ne"):
-        m[c] = m[c].astype(str).isin(["True", "1"])
+    for c in ("correct", "euploid_truth", "truth_in_set", "eupc", "conf", "flag", "truth_in_ne", "soft_truth"):
+        if c in m:
+            m[c] = m[c].astype(str).isin(["True", "1"])
     m["library"] = m["library"].astype(str)
     has = m["ruleout_alternative"].notna()
     m["has_ro"] = has
@@ -302,6 +355,8 @@ def draws_from_table(dr):
     m["corr_eup"] = m["euploid_truth"] & m["correct"] & has
     m["nn"] = pd.to_numeric(m["n_needed_euploid"].replace("-", np.nan), errors="coerce")
     m["lbf_ro"] = pd.to_numeric(m["log10_bf_vs_ruleout"].replace("-", np.nan), errors="coerce")
+    if "n_used" in m:
+        add_retention(m)
     return m
 
 
@@ -422,9 +477,12 @@ def plot_ruleout(fl_n, cb_n, t_k, t_e, figdir, names=None, formats=("pdf", "png"
     save(fig, "R2_confident_vs_established", "error rate: points with ≥ 5 calls; error = call ≠ truth; "
          "reads aligned with brewery (solid) and bwa (dashed)")
 
-    # R3 (brewery): n_needed of the truth karyotype vs N* and N50 (dataset markers, karyotype colors)
+    # R3 (brewery): n_needed of the truth karyotype (the depth at which it, if true, would reach an
+    # approximate expected log BF of ln 20 against the euploid call) vs N* and N50 (dataset markers,
+    # karyotype colors).
+    # Every axis is in sampled reads: n_needed (retained fragments) converted with the draws' retention.
     fig, axes = plt.subplots(1, 3, figsize=(7.2, 2.3))
-    t = t_k.dropna(subset=["nn_truth_median"])
+    t = t_k.dropna(subset=["nn_truth_reads_median"])
     for ax, col, lab in [(axes[0], "N_star", "N* (mean log BF = log prior odds)"),
                          (axes[1], "N50", "N at 50 % accuracy (N50)")]:
         lim = [2e2, 2e5]
@@ -434,7 +492,7 @@ def plot_ruleout(fl_n, cb_n, t_k, t_e, figdir, names=None, formats=("pdf", "png"
             if not np.isfinite(v):
                 continue
             st = FG.DSTY[r.dataset]
-            ax.plot(v, r.nn_truth_median, marker=st["marker"], ms=3.4, mfc="white", mew=0.9,
+            ax.plot(v, r.nn_truth_reads_median, marker=st["marker"], ms=3.4, mfc="white", mew=0.9,
                     color=FG.kcol(r.truth), lw=0)
         ax.set_xscale("log")
         ax.set_yscale("log")
@@ -443,23 +501,24 @@ def plot_ruleout(fl_n, cb_n, t_k, t_e, figdir, names=None, formats=("pdf", "png"
         ax.set_xlabel(lab)
         FG.style(ax, ygrid=False)
         ax.text(0.03, 0.95, "y = x", transform=ax.transAxes, color=FG.INK2, fontsize=5.5, va="top")
-    axes[0].set_ylabel("N needed to rule out the truth\nkaryotype (median, N ≥ 1e4)")
+    axes[0].set_ylabel("reads for an expected BF of 20, truth\nvs euploid call (median, N ≥ 1e4)")
     axes[1].set_yticklabels([])
     ax = axes[2]
     lim = [2e2, 2e5]
     ax.plot(lim, lim, color=FG.GRID, lw=0.8, zorder=0)
-    for r in t_e.itertuples():
-        if not (np.isfinite(r.N_est50_obs) and np.isfinite(r.nn_euploid_median)):
+    te = t_e[t_e["controls"] == "all"] if "controls" in t_e else t_e
+    for r in te.itertuples():
+        if not (np.isfinite(r.N_est50_obs) and np.isfinite(r.nn_euploid_reads_median)):
             continue
         st = FG.DSTY[r.dataset]
-        ax.plot(r.nn_euploid_median, r.N_est50_obs, marker=st["marker"], ms=3.4, mew=0.9,
+        ax.plot(r.nn_euploid_reads_median, r.N_est50_obs, marker=st["marker"], ms=3.4, mew=0.9,
                 mfc="white" if r.euploid == "XX" else FG.KCOL["euploid"], color=FG.KCOL["euploid"], lw=0)
     ax.set_xscale("log")
     ax.set_yscale("log")
     ax.set_xlim(lim)
     ax.set_ylim(lim)
     FG.style(ax, ygrid=False)
-    ax.set_xlabel("n_needed_euploid (median, correct\neuploid calls, N ≥ 1e3)")
+    ax.set_xlabel("predicted reads, n_needed_euploid × N / n_used\n(median, correct euploid calls, N ≥ 1e3)")
     ax.set_ylabel("observed N at which 50 % of correct\neuploid calls are established")
     ax.legend(handles=[Line2D([], [], color="#4d4d4d", lw=0, marker="o", ms=3.4, mfc="white", label="XX calls"),
                        Line2D([], [], color="#4d4d4d", lw=0, marker="o", ms=3.4, label="XY calls")],
@@ -472,7 +531,8 @@ def plot_ruleout(fl_n, cb_n, t_k, t_e, figdir, names=None, formats=("pdf", "png"
                  label=FG.SHORT[ds]) for ds in lib.DATASET_ORDER if ds in set(t["dataset"])]
     fig.tight_layout(w_pad=2.5)
     fig.legend(handles=h, loc="center left", frameon=False, bbox_to_anchor=(1.0, 0.5), ncol=1)
-    save(fig, "R3_n_needed_vs_Nstar", "reads aligned with brewery")
+    save(fig, "R3_n_needed_vs_Nstar", "reads aligned with brewery; n_needed (retained fragments)\n"
+         "converted to sampled reads with each draw's n_used / N")
 
 
 def baseline_sensitivity():
@@ -527,7 +587,7 @@ def main():
     cols = ["aligner", "group", "dataset", "library", "case", "truth", "N", "rep", "band", "call", "posterior_of_call",
             "correct", "cat", "euploid_truth", "truth_in_set", "eupc", "conf", "flag", "not_excluded",
             "ruleout_alternative", "log10_bf_vs_ruleout", "log10_bf_vs_second", "bf_alternative",
-            "n_needed_euploid", "truth_in_ne"]
+            "n_needed_euploid", "truth_in_ne", "n_used", "soft_truth"]
     write(m[cols], "draws_ruleout", md=False)
     fl_n = flag_table(me, ["aligner", "group", "N"])
     fl_b = flag_table(me, ["aligner", "group", "band"])

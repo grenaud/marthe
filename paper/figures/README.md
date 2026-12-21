@@ -44,7 +44,7 @@ tables themselves from the benchmark outputs, see `paper/analysis/README.md`.
 | Fig. S2 | `fig:supp-composition` | `figS2_methods_composition.pdf` | `R/main_brewery/t3_methods_by_group_N.tsv` | `figures.fig_methods_comp` |
 | Fig. S3 | `fig:supp-softhard` | `figS3_euploid_hard_soft.pdf` | `R/main_brewery/methods_draws.tsv` | `figures.fig_known_euploid_fpr` |
 | Fig. S4 | `fig:supp-established` | `figS4_confident_established.pdf` | `R/ruleout/draws_ruleout.tsv` (stored: `confident_established_by_group_N.tsv`) | `ruleout_analysis.combined_table`, `plot_ruleout` (R2) |
-| Fig. S5 | `fig:supp-nneeded` | `figS5_n_needed.pdf` | `R/ruleout/n_needed_vs_Nstar_N50_by_dataset_truth.tsv` (`nn_truth_median`), `R/ruleout/draws_ruleout.tsv`, `R/main_brewery/t2_evidence_rate.tsv` (stored: `established_depth_vs_n_needed_by_dataset_euploid.tsv`) | `ruleout_analysis.established_vs_n_needed`, `plot_ruleout` (R3); `make_all.ruleout_inputs` |
+| Fig. S5 | `fig:supp-nneeded` | `figS5_n_needed.pdf` | `R/ruleout/n_needed_vs_Nstar_N50_by_dataset_truth.tsv` (`nn_truth_reads_median`, else `nn_truth_median`), `R/ruleout/draws_ruleout.tsv`, `R/main_brewery/draws_all_new.tsv` (`n_used`, `soft_truth`), `R/main_brewery/t2_evidence_rate.tsv` (stored: `established_depth_vs_n_needed_by_dataset_euploid.tsv`) | `ruleout_analysis.established_vs_n_needed`, `plot_ruleout` (R3); `make_all.ruleout_inputs`, `nn_truth_in_reads` |
 | Fig. S6 | `fig:supp-aligner` | `figS6_aligner_concordance.pdf` | `R/{main_brewery,supplement_bwa}/{draws_all_new,draws_all_legacy,methods_draws}.tsv` (stored: `R/main_brewery/concordance_{marthe,methods}_by_section_N.tsv`) | `concordance.figure_tables`, `plot_concordance` (FS4) |
 | Fig. S7 | `fig:supp-bwa-sim` | `bwa_F1_simulations.pdf` | `R/supplement_bwa/draws_all_new.tsv` | `figures.fig_post_comp` (F1) |
 | Fig. S8 | `fig:supp-bwa-emp` | `bwa_F2_empirical.pdf` | `R/supplement_bwa/draws_all_new.tsv` | `figures.fig_post_comp` (F2) |
@@ -104,6 +104,18 @@ The Fig. S5 difference is antialiasing of markers moved by less than 0.01 pixel,
 identical. With `--stored-tables`, Fig. 6, S4, S5 and S6 differ from the manuscript by at most
 19 of 255 in 53 to 807 pixels, for the same reason. The PDF files themselves are not
 byte-identical to the manuscript's because they record their creation date.
+
+Units of Fig. S5 (revised figure). The depth n_needed that marthe reports counts retained
+fragments (a draw's `n_used`), while N, N* and N50 count sampled reads. The revised Fig. S5
+converts each n_needed to reads with the retention of its draw, n_needed × N / n_used (the
+right panel from `draws_ruleout.tsv` with `n_used` of `main_brewery/draws_all_new.tsv`; the
+left and middle panels from `nn_truth_reads_median`). The 2.0.0 results predate this and hold
+only `nn_truth_median` (fragments); `make_all.py` then converts it with the median retention of
+the same draws, which moves two markers of the left and middle panels by 3.3 % (aDNA 45,X) and
+2.6 % (aDNA 47,XXY) and the others by at most 0.4 % (785 of 183,529 pixels differ from the
+analysis figure, at most 159 of 255). With the `ruleout/` tables of the revised analysis the
+raster differs from the analysis figure only by the 4-digit rounding (141 pixels, at most 14 of
+255).
 
 The tables written by `make_all.py` match the typeset numbers. `tab_prior.tsv` is identical to
 the output of `analysis/prior_table.py` (default and legacy columns).

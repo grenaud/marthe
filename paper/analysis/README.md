@@ -106,6 +106,20 @@ layout of `prepare_inputs.py`, `brewery_power.tsv`, `prior_table.tsv` and the pr
 manuscript's. `results_summary.md` differs only in the paths it prints and in the name of this
 README.
 
+Exception, by design: Fig. S5 and its tables. `n_needed_euploid` and `nn_truth` count retained
+fragments (the N of the likelihood, a draw's `n_used`), whereas the benchmark depth N, N*, N50 and
+the observed depth at which half of the correct euploid calls are established count sampled reads.
+The published run compared the two directly. `ruleout_analysis.py` now converts each draw's
+n_needed to reads with its own retention, n_needed × N / n_used, before any comparison (columns
+`*_reads`; the ratios of `n_needed_vs_Nstar_N50_by_dataset_truth` and
+`established_depth_vs_n_needed_by_dataset_euploid` are reads over reads), adds the rows
+`controls = reference` (known-karyotype sets without the soft truths) and `controls = <library>`
+(each library of a set that pools several; the figure plots `controls = all`) and fragment-scale check
+columns (`nfrag_est50_obs`, `ratio_frag_obs50_to_nn`) to the latter, compares `n_used` (not N)
+with n_needed in `n_needed_euploid_calls_by_group_N` (`frac_used_ge_nn_*`), and writes `n_used`
+and `soft_truth` to `draws_ruleout.tsv` (its other columns are unchanged). The other 11 rule-out
+tables are unchanged byte for byte.
+
 ## ChASM confidence threshold (Methods, ChASM paragraph)
 
 `chasm_threshold.py` recounts the confident ChASM and ChASM_ext calls at the default threshold of
