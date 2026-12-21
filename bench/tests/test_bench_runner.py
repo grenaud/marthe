@@ -360,6 +360,8 @@ def test_runner_chasm_cohort_and_external(tmp_path, fake_sources):
     assert sum(r["correct_sex"] == "1" for r in ext if r["truth"] in ("XX", "XY")) >= 3
 
 
+@pytest.mark.skipif(not os.path.isfile(C.CHASM_EMPIRICAL),
+                    reason="ChASM_empirical.tsv required for empirical Y resampling")
 def test_y_mismap_empirical():
     """y_mismap: empirical = per-draw rate resampled from real female shotgun libraries."""
     r = C.female_y_rates()
