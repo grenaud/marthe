@@ -664,17 +664,33 @@ def apply_baseline(mi, S):
 # BAM checks and per-BAM work
 # ------------------------------------------------------------------------------------------------
 
+def _unique_names(names):
+    """Keep the first occurrence of every name, reserving explicit suffixes."""
+    reserved = set(names)
+    counts, result = {}, []
+    for name in names:
+        n = counts.get(name, 0) + 1
+        if n == 1:
+            result.append(name)
+        else:
+            while "%s_%d" % (name, n) in reserved:
+                n += 1
+            result.append("%s_%d" % (name, n))
+        counts[name] = n
+    return result
+
+
+def _sample_name(path):
+    name = streams.default_name(path) or os.path.basename(path)
+    for ext in (".bam", ".cram", ".sam"):
+        if name.endswith(ext):
+            name = name[:-len(ext)]
+    return name
+
+
 def sample_names(bams):
     """Unique sample names from BAM file names ('stdin' / 'fdN' for descriptor inputs)."""
-    names, seen = [], {}
-    for b in bams:
-        n = streams.default_name(b) or os.path.basename(b)
-        for ext in (".bam", ".cram", ".sam"):
-            if n.endswith(ext):
-                n = n[:-len(ext)]
-        seen[n] = seen.get(n, 0) + 1
-        names.append(n if seen[n] == 1 else "%s_%d" % (n, seen[n]))
-    return names
+    return _unique_names([_sample_name(b) for b in bams])
 
 
 def is_counts_file(path):
@@ -687,18 +703,13 @@ def input_labels(args):
     file name; saved counts files keep the sample name and BAM path stored in them; stream
     inputs are named by their @RG SM (if all read groups share one) or 'stdin' / 'fdN';
     --sample names the single input."""
-    names, shown = sample_names(args.bams), list(args.bams)
+    names, shown = [_sample_name(b) for b in args.bams], list(args.bams)
     meta = getattr(args, "_counts_meta", {})
     for i in meta:
         names[i], shown[i] = meta[i]["sample"], meta[i]["bam"]
     for i, n in getattr(args, "_names", {}).items():
         names[i] = n
-    seen = {}
-    for i, n in enumerate(names):          # keep names unique when counts and BAMs are mixed
-        seen[n] = seen.get(n, 0) + 1
-        if seen[n] > 1:
-            names[i] = "%s_%d" % (n, seen[n])
-    return names, shown
+    return _unique_names(names), shown
 
 
 def check_header(af, bam, ref, bundle, allow_partial=False):
