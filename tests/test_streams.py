@@ -759,14 +759,18 @@ def test_consumer_gone_before_the_last_block_of_a_small_output(env, tmp_path):
     assert_passthrough(small, out)
 
 
-def test_consumer_reading_a_bit_of_a_small_output_from_a_fifo(env, tmp_path):
-    """A FIFO path as --bam-out (opened as it is): a reader that stops early is detected."""
+@pytest.mark.parametrize("buffering", [0, -1], ids=["unbuffered", "buffered"])
+def test_consumer_reading_a_bit_of_a_small_output_from_a_fifo(env, tmp_path, buffering):
+    """A FIFO path as --bam-out (opened as it is): a reader that stops early is detected.
+    Unbuffered, the reader takes exactly 10 bytes from the FIFO; buffered, read(10) takes up to
+    8 KiB and can empty it, so that the reader exits while marthe's close writes the end of the
+    output into the FIFO (a failed write that pysam does not report)."""
     fifo = str(tmp_path / "o.fifo")
     os.mkfifo(fifo)
     got = []
 
     def reader():
-        with open(fifo, "rb") as fh:
+        with open(fifo, "rb", buffering=buffering) as fh:
             got.append(fh.read(10))
     t = threading.Thread(target=reader, daemon=True)
     t.start()
@@ -778,6 +782,48 @@ def test_consumer_reading_a_bit_of_a_small_output_from_a_fifo(env, tmp_path):
                     and "sam_write1 failed with error code -1" in err)
     assert "broken pipe" in err.lower() or write_failed, err
     assert got and len(got[0]) == 10
+
+
+def test_reader_exiting_while_the_output_is_closed(env, monkeypatch):
+    """The race behind the test above, made deterministic: the reader is still there when the
+    close starts and has emptied the pipe, then exits before the close writes the end of the
+    output.  The write fails with EPIPE, which pysam drops, and nothing is left unread in the
+    pipe: the failure must still be reported.  A reader that reads up to the EOF block and
+    exits (nothing unread either) is fine; the SIGPIPE disposition is restored."""
+    import signal
+    before = signal.getsignal(signal.SIGPIPE)
+    recs = env["recs"][:50]
+    r, w = os.pipe()
+    pt = streams.PassThrough(w, str(env["hdr"]))
+    for a in recs:
+        pt.out.write(a)                     # small: all in htslib's buffers until the close
+    os.close(r)                             # the reader exits now...
+    with monkeypatch.context() as m:        # ...but was seen when the close started
+        m.setattr(streams, "_broken_pipe", lambda fd: False)
+        with pytest.raises(streams.OutputError) as ei:
+            pt.close()
+    assert "broken pipe" in str(ei.value) and "failed at its end" in str(ei.value)
+    assert pt.failed and signal.getsignal(signal.SIGPIPE) == before
+    # a reader that reads everything and exits as soon as it has the EOF block
+    r, w = os.pipe()
+    got = bytearray()
+
+    def reader():
+        with os.fdopen(r, "rb", buffering=0) as fh:
+            while not got.endswith(EOF_BLOCK):
+                chunk = fh.read(65536)
+                if not chunk:
+                    break
+                got.extend(chunk)
+    t = threading.Thread(target=reader, daemon=True)
+    t.start()
+    pt = streams.PassThrough(w, str(env["hdr"]))
+    for a in recs:
+        pt.out.write(a)
+    pt.close()
+    t.join(30)
+    assert pt.failed is None and got.endswith(EOF_BLOCK)
+    assert signal.getsignal(signal.SIGPIPE) == before
 
 
 def test_bam_out_to_dev_null_and_a_fifo_path(env, tmp_path, synth):

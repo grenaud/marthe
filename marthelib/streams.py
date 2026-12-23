@@ -209,6 +209,57 @@ def _unread(fd):
         return None
 
 
+class _EpipeWatch(object):
+    """Counts the writes of this process that fail because the reading end of a pipe or socket
+    is closed (EPIPE), while active.  For such a write the kernel sends SIGPIPE to the writing
+    thread (any thread, e.g. an htslib writer thread); Python ignores SIGPIPE, and the write
+    fails with EPIPE either way, but a handler installed here counts it.  htslib reports a
+    failed write of the final BGZF blocks only through the return value of its close, which
+    pysam (0.16) drops when the error is EPIPE.  Main thread only (``active`` False elsewhere:
+    nothing counted)."""
+
+    def __init__(self):
+        self.n = 0
+        self.active = False
+        self._old = None
+
+    def _count(self, signum, frame):
+        self.n += 1
+
+    def __enter__(self):
+        import signal
+        import threading
+        if threading.current_thread() is threading.main_thread():
+            try:
+                self._old = signal.signal(signal.SIGPIPE, self._count)
+                self.active = True
+            except (ValueError, OSError, AttributeError):
+                pass
+        return self
+
+    def _run_pending(self):
+        """Run the Python-level handler for a SIGPIPE already received (Python runs signal
+        handlers between bytecodes; pthread_kill with signal 0 sends nothing but makes CPython
+        check for pending signals at once)."""
+        import signal
+        import threading
+        try:
+            signal.pthread_kill(threading.get_ident(), 0)
+        except (OSError, ValueError, AttributeError):
+            pass
+
+    def __exit__(self, *exc):
+        if self.active:
+            import signal
+            self._run_pending()
+            try:
+                signal.signal(signal.SIGPIPE, self._old if self._old is not None
+                              else signal.SIG_IGN)
+            except (ValueError, OSError):
+                pass
+        return False
+
+
 def output_lost(fd, timeout=60.0):
     """After the output on descriptor ``fd`` (a dup of it, still open) was closed: True if its
     reader exited without reading all of it.  For a pipe, waits until the reader has read
@@ -352,17 +403,27 @@ class PassThrough(object):
         # a reader that already exited cannot have read the rest (at least the BGZF EOF block
         # is written by the close)
         gone = self._probe is not None and _broken_pipe(self._probe)
+        # pysam ignores an EPIPE of the close, which writes the end of the output (the last
+        # BGZF blocks, buffered by htslib, and the EOF block): a reader exiting while the
+        # close writes is seen through the SIGPIPE of the failed write.  (A failed write
+        # before the close means the reader was already gone: ``gone``.)
+        watch = _EpipeWatch() if self._probe is not None else None
         try:
-            self.out.close()
+            if watch is None:
+                self.out.close()
+            else:
+                with watch:
+                    self.out.close()
         except OSError as exc:
             self.closed = False
             self._fail(exc)
-        if gone:
+        if gone or (watch is not None and watch.n):
             self._fail(None)
-        # pysam ignores the error of the final flush, and the end of the output (up to the
-        # pipe's buffer, i.e. whole small outputs) may never be read: a reader that exits
-        # with bytes of it still unread in the pipe is detected here, through the probe (a dup
-        # of the write end; a reader that read up to the BGZF EOF block leaves nothing unread).
+        # the end of the output (up to the pipe's buffer, i.e. whole small outputs) may never
+        # be read: a reader that exits with bytes of it still unread in the pipe is detected
+        # here, through the probe (a dup of the write end; a reader that read up to the BGZF
+        # EOF block leaves nothing unread).  Every write succeeded by now, so a reader that
+        # leaves nothing unread has read all of the output.
         if self._probe is not None and output_lost(self._probe):
             self._fail(None)
         self._close_probe()
