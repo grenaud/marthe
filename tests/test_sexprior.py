@@ -154,8 +154,27 @@ def test_policy_errors(tmp_path, build):
 import marthe  # noqa: E402
 from test_cli import _args, _read_tsv, env  # noqa: E402,F401  (module fixture)
 
-ORIG_CODE = os.environ.get("MARTHE_ORIG_CODE", "/net/well/pool/projects2/gabriel/marthe/code")
 DEV_CODE = os.path.dirname(HERE)
+# the unmodified code to compare with: $MARTHE_ORIG_CODE, else <project>/code (the project is
+# $MARTHE_PROJECT or the parent of this code directory), as in test_cnvflag.py / test_ruleout.py;
+# absent in a clone outside the project tree (the comparisons are then skipped)
+ORIG_CODE = os.environ.get("MARTHE_ORIG_CODE") or os.path.join(
+    os.environ.get("MARTHE_PROJECT") or os.path.dirname(DEV_CODE), "code")
+
+
+def _orig_has_legacy_defaults():
+    """True if ORIG_CODE is a separate code directory from before the default prior of
+    2026-12-15 (no DEFAULT_X_ANEUPLOIDY_SCALE), i.e. whose defaults are LEGACY_PRIOR_ARGS."""
+    path = os.path.join(ORIG_CODE, "marthe.py")
+    if not os.path.exists(path) or os.path.realpath(ORIG_CODE) == os.path.realpath(DEV_CODE):
+        return False
+    with open(path) as fh:
+        return "DEFAULT_X_ANEUPLOIDY_SCALE" not in fh.read()
+
+
+needs_legacy_orig = pytest.mark.skipif(
+    not _orig_has_legacy_defaults(),
+    reason="no separate unmodified code from before the default prior ($MARTHE_ORIG_CODE)")
 
 _ORIG_DRIVER = r"""
 import os, sys
@@ -185,9 +204,7 @@ def _run_dev(env, prefix, extra=()):
             for ext in (".marthe.tsv", ".summary.tsv", ".bins.tsv")}
 
 
-@pytest.mark.skipif(not os.path.exists(os.path.join(ORIG_CODE, "marthe.py"))
-                    or os.path.realpath(ORIG_CODE) == os.path.realpath(DEV_CODE),
-                    reason="no separate unmodified code directory to compare with")
+@needs_legacy_orig
 def test_legacy_prior_outputs_byte_identical_to_unmodified_code(env):
     """The legacy prior flags (marthe.LEGACY_PRIOR_ARGS: --x-aneuploidy-scale 1
     --epsY-prior-noY 1,1,1,1): the call outputs (karyotype table, summary, bins) are
@@ -264,9 +281,7 @@ def _dev_posteriors(env, extra=()):
     return out
 
 
-@pytest.mark.skipif(not os.path.exists(os.path.join(ORIG_CODE, "marthe.py"))
-                    or os.path.realpath(ORIG_CODE) == os.path.realpath(DEV_CODE),
-                    reason="no separate unmodified code directory to compare with")
+@needs_legacy_orig
 def test_legacy_prior_posteriors_bit_identical_to_unmodified_code(env):
     """--x-aneuploidy-scale 1 --epsY-prior-noY 1,1,1,1 (marthe.LEGACY_PRIOR_ARGS): log prior,
     posterior and marginal likelihood of every karyotype bit for bit those of the unmodified

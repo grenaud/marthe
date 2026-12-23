@@ -16,13 +16,17 @@ sys.path.insert(0, HERE)
 import rxry  # noqa: E402
 from _py2print import convert  # noqa: E402
 
-ROOT = '/net/well/pool/projects2/gabriel/marthe'
+# the project tree (third_party/ holds the original scripts): $MARTHE_PROJECT, else the parent of
+# the code directory (as bench/common.py); outside it the differential tests are skipped
+ROOT = os.environ.get('MARTHE_PROJECT') or os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 T = ROOT + '/third_party'
 RY_ORIG = T + '/skoglund_ry/ry_compute.py'
 KARYO_ORIG = T + '/karyorxry/karyo_RxRy_script.py'
 RX_ORIG = T + '/mittnik_rx/RX_identifier.R'
 PY = sys.executable
-SAMTOOLS = '/home/ctools/bin/samtools'
+SAMTOOLS = os.environ.get('BENCH_SAMTOOLS') or shutil.which('samtools') or '/home/ctools/bin/samtools'
+HAVE_SAMTOOLS = os.path.isfile(SAMTOOLS) and os.access(SAMTOOLS, os.X_OK)
+RSCRIPT = shutil.which('Rscript') or '/usr/bin/Rscript'
 GRCH37 = [249250621, 243199373, 198022430, 191154276, 180915260, 171115067, 159138663, 146364022, 141213431,
           135534747, 135006516, 133851895, 115169878, 107349540, 102531392, 90354753, 81195210, 78077248,
           59128983, 63025520, 48129895, 51304566, 155270560, 59373566]
@@ -253,7 +257,8 @@ def test_karyo_vs_original(orig, na, rx, ry, cap):
     assert rxry.format_karyo(mine, chr21=True).split('\n')[1].split('\t')[5] == row[5]
 
 
-@pytest.mark.skipif(shutil.which('Rscript') is None and not os.path.exists('/usr/bin/Rscript'), reason='no Rscript')
+@pytest.mark.skipif(not os.path.exists(RSCRIPT) or not os.path.exists(RX_ORIG),
+                    reason='no Rscript or original RX_identifier.R (third_party/)')
 @pytest.mark.parametrize('rx_true,jit,seed', [(1.0, .03, 1), (.5, .03, 2), (.62, .12, 3), (.78, .12, 4), (.7, .5, 5)])
 def test_rx_vs_original_R(tmp_path, rx_true, jit, seed):
     c, L = _rx_inputs(rx_true, 100.0, jit, seed)
@@ -262,7 +267,7 @@ def test_rx_vs_original_R(tmp_path, rx_true, jit, seed):
         for n in NAMES:
             f.write('%s\t%d\t%d\t0\n' % (n, int(L[n]), c[n]))
         f.write('MT\t16569\t0\t0\n*\t0\t0\t0\n')
-    out = subprocess.run(['nice', '-n', '19', '/usr/bin/Rscript', RX_ORIG, pref], stdout=subprocess.PIPE,
+    out = subprocess.run(['nice', '-n', '19', RSCRIPT, RX_ORIG, pref], stdout=subprocess.PIPE,
                          stderr=subprocess.DEVNULL, universal_newlines=True, check=True).stdout
     rx = float([l for l in out.splitlines() if l.startswith('Rx :')][0].split(':')[1])
     ci = [float(x) for x in [l for l in out.splitlines() if l.startswith('95% CI')][0].split(':')[1].split()]
@@ -274,6 +279,7 @@ def test_rx_vs_original_R(tmp_path, rx_true, jit, seed):
 
 
 # ------------------------------------------------------------------ CLI on a tiny BAM
+@pytest.mark.skipif(not HAVE_SAMTOOLS, reason='samtools not available ($BENCH_SAMTOOLS or PATH)')
 def test_cli_bam(tmp_path, capsys):
     sam = ['@HD\tVN:1.5\tSO:coordinate'] + ['@SQ\tSN:%s\tLN:%d' % (n, l) for n, l in zip(NAMES, GRCH37)]
     body = sam_text(base_counts(20000, 560, 52)).splitlines()
@@ -285,11 +291,11 @@ def test_cli_bam(tmp_path, capsys):
     bam = str(tmp_path / 't.bam')
     subprocess.run([SAMTOOLS, 'sort', '-o', bam, str(s)], check=True)
     subprocess.run([SAMTOOLS, 'index', bam], check=True)
-    rxry.main(['karyo', bam, '--minq', '30', '--chr21'])
+    rxry.main(['karyo', bam, '--samtools', SAMTOOLS, '--minq', '30', '--chr21'])
     out = capsys.readouterr().out.strip().split('\n')
     assert out[1].split('\t')[0] == '20000' and out[1].split('\t')[5] == 'XY' or out[1].split('\t')[5] == 'XXY'
-    rxry.main(['ry', bam, '--minq', '30'])
+    rxry.main(['ry', bam, '--samtools', SAMTOOLS, '--minq', '30'])
     row = capsys.readouterr().out.strip().split('\n')[1].split()
     assert row[1] == '612' and row[2] == '52'          # nY+nX, nY ; the MAPQ 10 Y read was dropped
-    rxry.main(['rx', bam])
+    rxry.main(['rx', bam, '--samtools', SAMTOOLS])
     assert 'Sex assignment' in capsys.readouterr().out
