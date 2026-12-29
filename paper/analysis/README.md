@@ -23,6 +23,7 @@ the benchmark outputs.
 | `ruleout_analysis.py` | `ruleout.py` tables, `brewery_power.tsv`, both analysis table sets | `<out>/tables/*`, `<out>/figures/R1..R3` |
 | `prior_table.py` | one hs37d5 evidence sidecar with the arm scan | the values of `tab:prior` |
 | `present_day_summarize.py` | the present-day run directory | `summary.md` (QC, full-depth calls, benchmark per line x N) |
+| `stratum_assumption/` | staged counts and baselines of the 15 training libraries, bundle | Table S1 and the baseline statistics of the Baseline section (own `README.md` and `run.sh`) |
 | `data/hs37d5.countNs.gz` | | N counts per 1 Mb window of hs37d5 (ungapped chromosome lengths for the idealized per-read rate of `analysis.py`; `--countNs`) |
 
 Every script takes `--help`. The marthe code root (`bench/common.py`, `bench/report.py`,

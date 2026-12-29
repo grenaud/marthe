@@ -5,3 +5,4 @@ __pycache__/
 .zenodo.token
 .zenodo.token~
 *~
+stratum_assumption_out/

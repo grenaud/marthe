@@ -75,6 +75,7 @@ All tables are typeset by hand in the LaTeX sources; the files below hold their 
 | Aligner concordance | `tab:supp-concordance` | `R/main_brewery/concordance_marthe_by_section.tsv` (default-prior rows) | `T/tab_supp_concordance.tsv` | `concordance.main` |
 | Known libraries, brewery vs BWA | `tab:supp-known-bwa` | `R/main_brewery/headline_brewery_known_library_N50.tsv` | `T/tab_supp_known_bwa.tsv` | `concordance.headline` |
 | Alignment and baseline sensitivity | `tab:supp-baseline` | `R/main_brewery/sensitivity_baseline_pooled.tsv` (default prior; class `all`, and `aneuploid` for the difference in aneuploid accuracy and its p) | `T/tab_supp_baseline.tsv` | `concordance.sensitivity` (needs the brewery-read draws with BWA-trained baselines, which are not in the results) |
+| Stratum assumption | `tab:supp-strata` | (not in the results archive) | (not written) | `analysis/stratum_assumption/separability.py` (`sep_{bwa,brewery}.summary.json`, keys `loo_LEN3` and `loo_GC3`: `r_true`, `sd_int`, `sd_pooled_chrom`, `max_abs_pooled_chrom`, medians and ranges), from the counts and leave-one-out baselines of the 15 training libraries; see `analysis/stratum_assumption/README.md` |
 
 The `.md` files next to the result tables are the same tables formatted for reading.
 

@@ -11,6 +11,7 @@ repository; the scripts here call them.
 |--------------------|---------------|
 | `figures/`         | Plot-only scripts that redraw every figure of the main text and the supplement from the archived summary tables. `make_all.py` runs them all. `figures/README.md` maps every figure and table of the manuscript to its results tables and code. |
 | `analysis/`        | The scripts that turn the benchmark outputs (per-draw calls, benches, rule-out tables) into the summary tables that the figures and the manuscript tables use. |
+| `analysis/stratum_assumption/` | The test of the assumption that the bias of a fragment depends only on its stratum (length x GC; Table S1) and the statistics of the shipped baselines quoted in the Baseline section. It runs in seconds from a 32 MB input folder of fragment counts and baselines (`MARTHE_STRATA_INPUTS`) and the bundle (`BUNDLE`); see its `README.md`. |
 | `benchmarks/`      | The benchmark setup, in the order of the Methods: data download, read pools, simulations, low-N and empirical downsampling, brewery alignment, present-day cell lines, competitor installation and the rule-out analysis. Specs that contain paths use `${MARTHE_WORK}/...` and are rendered with `benchmarks/render_spec.py`. |
 | `rerun/`           | The final rescoring pass that produced the published numbers. |
 | `env.example.sh`   | The shared environment for every script: copy it, edit the paths and `source` it. |
