@@ -47,8 +47,17 @@ the expected calls: [marthe_testdata.zip](https://drive.google.com/file/d/1g_2MC
     wget -O marthe_testdata.zip 'https://drive.usercontent.google.com/download?id=1g_2MC-k7IQxbR3lnx4JmPeejwKb4E_S4&export=download&confirm=t'
     unzip marthe_testdata.zip
 
-Besides the zip you need the hs37d5 FASTA (`hs37d5.fa` with its `.fai`) and the
-hs37d5 bundle (below); the test then takes about 1–2 minutes:
+Besides the zip you need the hs37d5 bundle with its baseline (about 225 MB, from Zenodo; see
+section 2) and the hs37d5 FASTA (`hs37d5.fa` with its `.fai`; 850 MB compressed):
+
+    mkdir -p bundles
+    for f in hs37d5_E1.npz hs37d5_E1.json hs37d5_E1.baseline.npz; do
+      wget -O bundles/$f https://zenodo.org/records/25254250/files/$f
+    done
+    wget https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/technical/reference/phase2_reference_assembly_sequence/hs37d5.fa.gz
+    gunzip hs37d5.fa.gz && samtools faidx hs37d5.fa
+
+The test then takes about 1–2 minutes:
 
     bash marthe_testdata/run_test.sh marthe.py bundles/hs37d5_E1 hs37d5.fa 4
 
