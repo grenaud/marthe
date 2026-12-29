@@ -36,34 +36,33 @@ Nothing is compiled.
 
 Mappability tracks come from GenMap ≥ 1.3 (https://github.com/cpockrandt/genmap).
 
-## Quick start with test data
+## Quick start: from BAMs to karyotype calls
 
-Eight tiny hs37d5 BAMs (about 20,000 reads each; five simulated karyotypes and two ancient
-trisomies from Rohrlach et al. 2024, one also at about 2,000 reads to show the
-`euploid_not_established` flag), with a step-by-step guide (`QUICKSTART.md`), a test script and
-the expected calls: [marthe_testdata.zip](https://drive.google.com/file/d/1g_2MC-k7IQxbR3lnx4JmPeejwKb4E_S4/view?usp=sharing)
-(9 MB). To download and unpack it from the command line:
+The data are eight small hs37d5 BAMs, about 20,000 reads each: five simulated karyotypes, two
+ancient trisomies from Rohrlach et al. 2024, and one of these trisomies downsampled to about
+2,000 reads ([marthe_testdata.zip](https://drive.google.com/file/d/1g_2MC-k7IQxbR3lnx4JmPeejwKb4E_S4/view?usp=sharing), 9 MB).
+marthe also needs the reference the reads were aligned to (hs37d5 FASTA with its `.fai`, 850 MB
+compressed) and the hs37d5 bundle with its baseline (225 MB, from Zenodo; section 2 explains
+how to build a bundle for another reference):
 
     wget -O marthe_testdata.zip 'https://drive.usercontent.google.com/download?id=1g_2MC-k7IQxbR3lnx4JmPeejwKb4E_S4&export=download&confirm=t'
     unzip marthe_testdata.zip
-
-Besides the zip you need the hs37d5 bundle with its baseline (about 225 MB, from Zenodo; see
-section 2) and the hs37d5 FASTA (`hs37d5.fa` with its `.fai`; 850 MB compressed):
-
+    wget https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/technical/reference/phase2_reference_assembly_sequence/hs37d5.fa.gz
+    gunzip hs37d5.fa.gz && samtools faidx hs37d5.fa
     mkdir -p bundles
     for f in hs37d5_E1.npz hs37d5_E1.json hs37d5_E1.baseline.npz; do
       wget -O bundles/$f https://zenodo.org/records/25254250/files/$f
     done
-    wget https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/technical/reference/phase2_reference_assembly_sequence/hs37d5.fa.gz
-    gunzip hs37d5.fa.gz && samtools faidx hs37d5.fa
 
-Call the eight BAMs (about 1–2 minutes with 4 threads):
+Call the karyotype of the eight BAMs:
 
-    python3 marthe.py call --ref hs37d5.fa --bundle bundles/hs37d5_E1 \
-        --cache marthe_testdata/cache -t 4 -o results/test marthe_testdata/bam/*.bam
+    python3 marthe.py call --ref hs37d5.fa --bundle bundles/hs37d5_E1 -t 4 -o results/test marthe_testdata/bam/*.bam
 
-`--cache marthe_testdata/cache` points to two precomputed tables shipped in the zip; without it
-they are computed on first use (about 8 minutes each). The call prints one line per sample:
+With 4 threads this takes about 11 minutes the first time and about 1.5 minutes afterwards:
+the BAMs hold single-end reads of 75 and 76 bp, and for each read length marthe first computes
+a table of the positions where such a read maps uniquely (about 5 minutes each), saved next to
+the bundle (`bundles/hs37d5_E1.trunc_R75.npz`, `...R76.npz`) and reused by later calls. The
+call prints one line per sample:
 
     #sample        call              posterior  P(male)    N      qc
     CRU013_T18     Edwards_f         0.9795     4.436e-16  19478  dedup_by_position
@@ -76,12 +75,11 @@ they are computed on first use (about 8 minutes each). The call prints one line 
     sim_XY_T21     Down_m            1          1          19645  dedup_by_position,region_outlier:1:142600000-147000000
 
 and writes `results/test.summary.tsv` (one row per sample) and `results/test.marthe.tsv` (one
-row per sample and karyotype; both described in section 3). `CRU024_T21_2k` is the trisomy 21
-library downsampled to about 2,000 reads: too few to establish the call, which the
-`euploid_not_established` flag reports.
-`run_test.sh` runs the same call and compares the calls with `expected_calls.tsv`:
-
-    bash marthe_testdata/run_test.sh marthe.py bundles/hs37d5_E1 hs37d5.fa 4
+row per sample and karyotype; both described in section 3). All seven full-size BAMs get their
+true karyotype. `CRU024_T21_2k` is the trisomy 21 library downsampled to about 2,000 reads: too
+few fragments to establish the call, which the `euploid_not_established` flag reports, with
+`Down_f` as the strong alternative. `marthe_testdata/expected_calls.tsv` lists the true and
+expected calls, and `marthe_testdata/run_test.sh` repeats the call and compares the two.
 
 ## 1. Mappability tracks (once per reference)
 
