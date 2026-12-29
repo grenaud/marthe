@@ -4,7 +4,7 @@ title: "marthe: Bayesian karyotype inference from ultra-low-coverage ancient and
 type: software
 license: MIT
 repository-code: "https://github.com/grenaud/marthe"
-version: "2.0.2"
+version: "2.0.3"
 date-released: "2026-12-29"
 doi: "10.5281/zenodo.25245768"
 identifiers:

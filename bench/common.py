@@ -14,6 +14,7 @@ Examples: ``XY`` (unaffected male), ``XX+T21`` (Down syndrome, female), ``XXY`` 
 import hashlib
 import json
 import os
+import re
 import sys
 
 import numpy as np
@@ -218,10 +219,43 @@ def file_md5(path, block=1 << 22):
     return h.hexdigest()
 
 
+_SPEC_VAR = re.compile(r"\$(\$)?\{([A-Za-z_][A-Za-z0-9_]*)\}")
+
+
+def spec_env_defaults():
+    """Defaults of the spec variables: MARTHE_WORK = <PROJECT>/work (PROJECT as above)."""
+    return {"MARTHE_WORK": os.path.join(PROJECT, "work")}
+
+
+def expand_spec_vars(text, env=None):
+    """Substitute ${NAME} in the text of a spec with the environment variable NAME.
+
+    Same rules as paper/benchmarks/render_spec.py: only the braced form ${NAME} is substituted
+    (a bare $NAME is left as it is), $${ writes a literal ${, and every referenced variable must
+    be set and non-empty (ValueError listing the missing names otherwise).  MARTHE_WORK
+    defaults to <PROJECT>/work when it is unset (spec_env_defaults)."""
+    env = dict(os.environ if env is None else env)
+    for k, v in spec_env_defaults().items():
+        if not env.get(k):
+            env[k] = v
+    missing = sorted({m.group(2) for m in _SPEC_VAR.finditer(text)
+                      if not m.group(1) and not env.get(m.group(2))})
+    if missing:
+        raise ValueError("spec uses unset environment variable(s): %s" % ", ".join(missing))
+
+    def sub(m):
+        return "${%s}" % m.group(2) if m.group(1) else env[m.group(2)]
+    return _SPEC_VAR.sub(sub, text)
+
+
 def load_spec(path):
-    """Benchmark spec from JSON or YAML."""
+    """Benchmark spec from JSON or YAML; ${NAME} is expanded first (expand_spec_vars)."""
     with open(path) as fh:
         txt = fh.read()
+    try:
+        txt = expand_spec_vars(txt)
+    except ValueError as e:
+        raise ValueError("%s: %s" % (path, e))
     if path.endswith((".yaml", ".yml")):
         import yaml
         return yaml.safe_load(txt)

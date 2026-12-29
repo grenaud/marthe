@@ -1,10 +1,25 @@
 # Benchmark harness: marthe vs ChASM, KaryoRxRy (+ recalibrated), Ry and Rx on identical read draws
 
-Everything here runs with `/home/ctools/bin/python3` (numpy, scipy, pysam; pandas and matplotlib
-for the report), `samtools` and, for ChASM, `Rscript` with RChASM in `third_party/Rlib`
-(`BENCH_R_LIBS`, `BENCH_RSCRIPT`, `BENCH_SAMTOOLS` override the defaults). On the shared
-server prefix every command with
+Everything here runs with Python 3.8 (`python3` on the PATH; numpy, scipy, pysam; pandas and
+matplotlib for the report), `samtools` and, for ChASM, `Rscript` with RChASM in
+`third_party/Rlib` (`BENCH_R_LIBS`, `BENCH_RSCRIPT`, `BENCH_SAMTOOLS` override the defaults). On
+a shared server prefix every command with
 `nice -n 19 env OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1`.
+
+Locations come from the environment:
+
+| variable | meaning | default |
+|---|---|---|
+| `MARTHE_PROJECT` | parent of `third_party/` and `work/` (inputs are read from there) | the parent of the code directory |
+| `MARTHE_WORK` | expanded in specs written as `${MARTHE_WORK}/...` (`specs/full_v1_evid.yaml`) | `$MARTHE_PROJECT/work` |
+| `MARTHE_E2E_DIR` | mini-genome directory of `code/tests/test_e2e.py`, holding the mini bundle of `tests/test_bench_marthe.py` | `$MARTHE_PROJECT/work/e2e` |
+| `MARTHE_SIM_DIR` | simKaryo simulated BAMs (`tests/test_bench_marthe.py`; skipped when unset) | none |
+| `MARTHE_REF_GRCH37` | whole-genome hs37d5 FASTA (`--gc-ref`; optional in `tests/test_bench_marthe.py`) | none |
+
+`common.load_spec` substitutes `${NAME}` in a spec (JSON or YAML) with the environment variable
+`NAME` before parsing it, with the rules of `paper/benchmarks/render_spec.py`: only the braced
+form is substituted, `$${` writes a literal `${`, and an unset variable is an error that names
+it (`MARTHE_WORK` has the default above).
 
 | file | role |
 |---|---|
@@ -456,19 +471,19 @@ accuracy stays >= 95 %. Files: `metrics.tsv`,
 
 ## How to run
 
-    B=/net/well/pool/projects2/gabriel/marthe
+    B=/path/to/project          # parent of code/ and work/
     N="nice -n 19 env OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1"
     cd $B/code/bench
     # sources (one per BAM; --gc-ref = whole-genome FASTA when the bundle is partial)
-    $N /home/ctools/bin/python3 make_source.py /home/projects/gabriel/simKaryo/Down_0_01.bam \
+    $N python3 make_source.py $MARTHE_SIM_DIR/Down_0_01.bam \
         --bundle $B/work/e2e/genmap/marthe_bundle.GRCh37.755d1332f1f1 \
-        --gc-ref /home/databases/genomes/Homo_sapiens/hs37d5/hs37d5.fa \
+        --gc-ref $MARTHE_REF_GRCH37 \
         --subsample 0.06 --seed 1 --name mini_Down
     # benchmark + report
-    $N /home/ctools/bin/python3 run_bench.py specs/mini_dry.json --threads 1
-    $N /home/ctools/bin/python3 report.py $B/work/bench/results/mini_dry/bench.tsv
+    $N python3 run_bench.py specs/mini_dry.json --threads 1
+    $N python3 report.py $B/work/bench/results/mini_dry/bench.tsv
     # tests (fast; temporary files in code/.pytest_tmp)
-    cd $B/code && $N /home/ctools/bin/python3 -m pytest -q bench/tests
+    cd $B/code && $N python3 -m pytest -q bench/tests
 
 The mini dry run's sources are the simKaryo `*_0_01.bam` of nonAffectedFemale, nonAffectedMale,
 Down and criduchat subsampled to 6 % (~28k reads each, seed 1, names `mini_<karyotype>`).

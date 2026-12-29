@@ -1,7 +1,7 @@
 {
   "title": "marthe: Bayesian karyotype inference from ultra-low-coverage ancient and modern genomes",
   "upload_type": "software",
-  "version": "2.0.2",
+  "version": "2.0.3",
   "license": "MIT",
   "description": "marthe returns, for a single BAM/CRAM library, the posterior probability of every karyotype in a catalog of whole-chromosome, sex-chromosome, microdeletion and arm-level aneuploidies. Dedicated to Marthe Gautier (1925-2022).",
   "creators": [

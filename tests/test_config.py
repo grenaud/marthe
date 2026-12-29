@@ -1,4 +1,8 @@
-"""Tests for marthelib.config (uses a stub Build and resolver, not genome.py)."""
+"""Tests for marthelib.config (uses a stub Build and resolver, not genome.py).
+
+Optional input: $MARTHE_KARYOKAN_CFG, the homosapiens_hg19.cfg of the original karyokan code
+(test_old_hg19_config_parses is skipped when it is unset or missing).
+"""
 
 import os
 import sys
@@ -240,9 +244,10 @@ def test_parse_errors(tmp_path, build, line, msg):
 
 
 def test_old_hg19_config_parses(tmp_path, build):
-    old = "/home/projects/gabriel/marthe/code/karyokan/config/homosapiens_hg19.cfg"
-    if not os.path.exists(old):
-        pytest.skip("old config not available")
+    # $MARTHE_KARYOKAN_CFG: karyokan/config/homosapiens_hg19.cfg of the original karyokan code
+    old = os.environ.get("MARTHE_KARYOKAN_CFG", "")
+    if not old or not os.path.exists(old):
+        pytest.skip("old config not available ($MARTHE_KARYOKAN_CFG)")
     with open(old) as fh:
         text = "build: hg19\n" + fh.read()
     conds = parse(write(tmp_path, text), build)

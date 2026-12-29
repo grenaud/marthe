@@ -5,9 +5,9 @@ implementation) and `spec_review.md` (amendments).
 Where this file and the spec disagree, this file wins.
 
 ## 0. Constraints
-- Python ≥3.8 (server python: /home/ctools/bin/python3 = 3.8.8, numpy 1.22, scipy 1.7, pysam 0.16, matplotlib 3.5).
+- Python ≥3.8 (development server: Python 3.8.8, numpy 1.22, scipy 1.7, pysam 0.16, matplotlib 3.5).
   Dependencies limited to numpy, scipy, pysam (matplotlib optional for plots). No compiled extensions.
-- Code lives in `/net/well/pool/projects2/gabriel/marthe/code/` (NOT `marthe/`, which is a symlink to the old project).
+- Code lives in `code/` under the project directory (NOT `marthe/`, which is a symlink to the old project).
   - `code/marthe.py` — the single user-facing script (subcommands). May import from `code/martheutil/` only if the
     single file grows beyond ~2500 lines; prefer one file.
   - `code/data/` — shipped small assets (cytobands, PAR/XTR tables, configs).

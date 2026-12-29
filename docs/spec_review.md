@@ -1,7 +1,7 @@
 # Critical review of `karyotype_model_spec.tex` (marthe model)
 
 Reviewer: spec-review agent, 2026-12-07.
-Scripts and raw outputs are in `/net/well/pool/projects2/gabriel/marthe/work/specreview/`:
+Scripts and raw outputs are in `work/specreview/` of the project directory:
 
 | file | what it does |
 |---|---|
@@ -303,14 +303,14 @@ into small segments) is ε · M_r/ΣM with a single genome-wide ε**. It is not:
 
 Recommendation:
 * Precompute, per build × aligner × length, a **stray profile Q_{r,s}**: simulate
-  XX fragments with aDNA-like damage and lengths (gargammel is installed in
-  /home/ctools), map with the same aligner and filters, and record where
+  XX fragments with aDNA-like damage and lengths (gargammel is installed on the
+  development server), map with the same aligner and filters, and record where
   fragments from outside each region land. Use π̃ = (1−ε)π + ε Q_{·,s}. Q depends
   on length, so this automatically gives ε a length dependence.
 * Add a separate **ε_Y** for exogenous/microbial reads landing on Y, on a wider
   grid (up to ~10 % of the male Y expectation). Learn its prior from the
-  empirical female libraries available (e.g. the KU and willerslev sets under
-  /home/projects/gabriel/marthe). Also check it on extraction and library blanks
+  empirical female libraries available (e.g. the KU and willerslev sets of the
+  original project). Also check it on extraction and library blanks
   if any exist.
 * Keep ε on the autosomes for completeness. It is nearly unidentifiable there and
   matters little.

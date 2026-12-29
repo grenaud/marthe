@@ -10,6 +10,9 @@ Inputs (skipped when missing; see README "End-to-end test"):
   $MARTHE_E2E_DIR/ref/hs37d5_21_22_X_Y.fa(.fai)     samtools faidx hs37d5.fa 21 22 X Y
   $MARTHE_E2E_DIR/genmap/K35_E1, K50_E1             genmap map -K 35/50 -E 1 -r -fs on that FASTA
   $MARTHE_SIM_DIR/{Down,nonAffectedFemale,nonAffectedMale}_0_01.bam
+$MARTHE_E2E_DIR defaults to ../work/e2e (next to the code directory; scripts/make_genmap.sh
+writes it); $MARTHE_SIM_DIR (the simKaryo simulations) has no default: unset, the test is
+skipped.
 The bundle is cached next to the GenMap output on the first run (~10 min single-threaded);
 later runs take ~1 min.
 """
@@ -22,8 +25,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 import marthe  # noqa: E402
 
-E2E = os.environ.get("MARTHE_E2E_DIR", "/net/well/pool/projects2/gabriel/marthe/work/e2e")
-SIM = os.environ.get("MARTHE_SIM_DIR", "/home/projects/gabriel/simKaryo")
+E2E = os.environ.get("MARTHE_E2E_DIR") or os.path.join(os.path.dirname(os.path.dirname(HERE)),
+                                                     "work", "e2e")
+SIM = os.environ.get("MARTHE_SIM_DIR", "")
 REF = os.path.join(E2E, "ref", "hs37d5_21_22_X_Y.fa")
 GENMAP = os.path.join(E2E, "genmap")
 SAMPLES = {"Down_0_01": ("Down_m", "M"), "nonAffectedFemale_0_01": ("unaffectedfemale", "F"),
@@ -32,8 +36,9 @@ BAMS = [os.path.join(SIM, s + ".bam") for s in SAMPLES]
 TRACKS = [os.path.join(GENMAP, "K%d_E1" % k, "hs37d5_21_22_X_Y.genmap.freq8") for k in (35, 50)]
 
 pytestmark = pytest.mark.skipif(
-    not all(os.path.exists(p) for p in [REF, REF + ".fai"] + TRACKS + BAMS),
-    reason="e2e inputs missing (mini-genome FASTA, GenMap tracks or simKaryo BAMs)")
+    not SIM or not all(os.path.exists(p) for p in [REF, REF + ".fai"] + TRACKS + BAMS),
+    reason="e2e inputs missing (mini-genome FASTA, GenMap tracks or simKaryo BAMs; "
+           "$MARTHE_E2E_DIR, $MARTHE_SIM_DIR)")
 
 
 def _read_tsv(path):

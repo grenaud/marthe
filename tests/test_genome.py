@@ -1,4 +1,11 @@
-"""Tests for marthelib.genome: build detection, cytobands, arms, masks, region expressions."""
+"""Tests for marthelib.genome: build detection, cytobands, arms, masks, region expressions.
+
+Optional reference FASTA files (each with its .fai next to it); the tests that need one are
+skipped when its variable is unset or the file is missing:
+  $MARTHE_REF_GRCH37   hs37d5.fa (GRCh37 with decoys, 1000 Genomes phase 2)
+  $MARTHE_REF_GRCH38   GRCh38 without ALT contigs, UCSC names (chr1 ...)
+  $MARTHE_REF_CHM13    T2T-CHM13 v2.0 with GenBank names (CP068277.2 ...)
+"""
 import os
 import sys
 
@@ -8,11 +15,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from marthelib import genome as g  # noqa: E402
 
 CANON = g.CANON
-REFS = {
-    "GRCh37": "/home/databases/genomes/Homo_sapiens/hs37d5/hs37d5.fa.fai",
-    "GRCh38": "/net/well/pool/projects2/gabriel/marthe/work/refs/hg38_noalt.fa.fai",
-    "CHM13": "/net/well/pool/projects2/gabriel/marthe/work/refs/T2Tv2.fa.fai",
-}
+# build -> FASTA (empty when the variable is unset)
+FASTA = {b: os.environ.get("MARTHE_REF_" + b.upper(), "") for b in ("GRCh37", "GRCh38", "CHM13")}
+REFS = {b: (fa + ".fai" if fa else "") for b, fa in FASTA.items()}   # build -> .fai
 T2T_NAMES = dict(zip(CANON, ["CP0682%02d.2" % (78 - i) for i in range(1, 23)] + ["CP068255.2", "CP086569.2"]))
 
 
@@ -53,8 +58,8 @@ def test_build_name_aliases():
 
 @pytest.mark.parametrize("name", g.BUILD_NAMES)
 def test_shipped_lengths_match_fai(name):
-    if not os.path.exists(REFS[name]):
-        pytest.skip("fai not available")
+    if not REFS[name] or not os.path.exists(REFS[name]):
+        pytest.skip("fai not available ($MARTHE_REF_%s)" % name.upper())
     fai = {l.split("\t")[0]: int(l.split("\t")[1]) for l in open(REFS[name])}
     b = g.load_build(name)
     for c in CANON:
@@ -145,9 +150,9 @@ def test_known_par_coordinates():
 
 
 def test_hs37d5_y_par_is_n_masked():
-    fa = "/home/databases/genomes/Homo_sapiens/hs37d5/hs37d5.fa"
-    if not os.path.exists(fa):
-        pytest.skip("hs37d5 not available")
+    fa = FASTA["GRCh37"]
+    if not fa or not os.path.exists(fa):
+        pytest.skip("hs37d5 not available ($MARTHE_REF_GRCH37)")
     pysam = pytest.importorskip("pysam")
     f = pysam.FastaFile(fa)
     b = g.load_build("GRCh37")
@@ -159,8 +164,8 @@ def test_hs37d5_y_par_is_n_masked():
 
 
 def test_hg38_par_x_y_identical():
-    fa = REFS["GRCh38"][:-4]
-    if not os.path.exists(fa):
+    fa = FASTA["GRCh38"]
+    if not fa or not os.path.exists(fa):
         pytest.skip("hg38 not available")
     pysam = pytest.importorskip("pysam")
     f = pysam.FastaFile(fa)
@@ -271,8 +276,8 @@ def test_detect_duplicate_length_resolved_by_name():
 
 @pytest.mark.parametrize("name", g.BUILD_NAMES)
 def test_detect_real_fai(name):
-    if not os.path.exists(REFS[name]):
-        pytest.skip("fai not available")
+    if not REFS[name] or not os.path.exists(REFS[name]):
+        pytest.skip("fai not available ($MARTHE_REF_%s)" % name.upper())
     sq = {l.split("\t")[0]: int(l.split("\t")[1]) for l in open(REFS[name])}
     b, nm = g.detect_build(sq)
     assert b.name == name and len(nm) == 24

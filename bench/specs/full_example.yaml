@@ -1,6 +1,6 @@
 # TEMPLATE of the full benchmark (whole-genome hs37d5 bundle; NOT runnable before the bundle and
 # the sources exist).  Make each source first, e.g.
-#   make_source.py /home/projects/gabriel/simKaryo/Down_1.bam --bundle $WG_BUNDLE \
+#   make_source.py $MARTHE_SIM_DIR/Down_1.bam --bundle $WG_BUNDLE \
 #       --subsample 0.25 --seed 1 --name wg_sim_Down
 # (simKaryo tag 1 is ~45M single-end reads; 0.25 -> ~11M reads.  A source that is both a ChASM
 # panel source and a test source of a dataset is split in two halves by read name (panel /

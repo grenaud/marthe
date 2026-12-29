@@ -1,6 +1,11 @@
 """make_source + the marthe adapter against ``marthe.py call`` on real data (mini bundle hs37d5
 21/22/X/Y of tests/test_e2e.py; skipped when missing).  The adapter on a draw holding every
-read of the source must reproduce the CLI's call on the source BAM exactly."""
+read of the source must reproduce the CLI's call on the source BAM exactly.
+
+Inputs: $MARTHE_E2E_DIR (default <PROJECT>/work/e2e, see common.py) holds the mini bundle;
+$MARTHE_SIM_DIR holds the simKaryo BAM Down_0_01.bam (no default: unset, the tests are
+skipped); $MARTHE_REF_GRCH37 is the whole-genome hs37d5 FASTA for the GC columns (optional:
+unset, the source is made without --gc-ref and the GC checks are left out)."""
 import os
 
 
@@ -13,20 +18,21 @@ import transforms as T
 
 E2E = os.environ.get("MARTHE_E2E_DIR", os.path.join(C.PROJECT, "work", "e2e"))
 BUNDLE = os.path.join(E2E, "genmap", "marthe_bundle.GRCh37.755d1332f1f1")
-SIM = os.environ.get("MARTHE_SIM_DIR", "/home/projects/gabriel/simKaryo")
+SIM = os.environ.get("MARTHE_SIM_DIR", "")
 BAM = os.path.join(SIM, "Down_0_01.bam")
-FULL = "/home/databases/genomes/Homo_sapiens/hs37d5/hs37d5.fa"
+FULL = os.environ.get("MARTHE_REF_GRCH37", "")
 
 pytestmark = pytest.mark.skipif(
-    not all(os.path.exists(p) for p in (BUNDLE + ".npz", BUNDLE + ".json", BAM)),
-    reason="mini bundle or simKaryo BAM missing")
+    not SIM or not all(os.path.exists(p) for p in (BUNDLE + ".npz", BUNDLE + ".json", BAM)),
+    reason="mini bundle or simKaryo BAM missing ($MARTHE_E2E_DIR, $MARTHE_SIM_DIR)")
 
 
 @pytest.fixture(scope="module")
 def source(tmp_path_factory):
     import make_source
     d = str(tmp_path_factory.mktemp("src"))
-    npz, meta = make_source.make_source(BAM, BUNDLE, gc_ref=FULL if os.path.exists(FULL) else None,
+    gc_ref = FULL if FULL and os.path.exists(FULL) else None
+    npz, meta = make_source.make_source(BAM, BUNDLE, gc_ref=gc_ref,
                                         frac=0.02, seed=3, name="down_tiny", out_dir=d)
     return npz, meta
 

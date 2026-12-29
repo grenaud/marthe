@@ -783,6 +783,20 @@ Shipped per build in `data/` (sources in `data/README.md`):
 `tests/conftest.py` keeps pytest's temporary files in `code/.pytest_tmp`, or in
 `$MARTHE_TEST_TMP`, instead of `/tmp`. The suite is synthetic and fast, apart from
 `test_e2e.py` (below), which uses real data and is skipped when that data is missing.
+A few other tests also read real data, and the suite finds every such input through an
+environment variable. Each of these tests is skipped when its input is missing (the variable is
+unset and has no default, or the file does not exist):
+
+| variable | used by | content |
+|---|---|---|
+| `MARTHE_E2E_DIR` | `test_e2e.py` | mini-genome FASTA and GenMap tracks (default `../work/e2e`) |
+| `MARTHE_SIM_DIR` | `test_e2e.py` | simKaryo BAMs `Down_0_01.bam`, `nonAffectedFemale_0_01.bam`, `nonAffectedMale_0_01.bam` |
+| `MARTHE_REF_GRCH37` | `test_genome.py` | hs37d5 FASTA with its `.fai` |
+| `MARTHE_REF_GRCH38` | `test_genome.py` | GRCh38 FASTA without ALT contigs, UCSC names, with its `.fai` |
+| `MARTHE_REF_CHM13` | `test_genome.py` | T2T-CHM13 v2.0 FASTA, GenBank names, with its `.fai` |
+| `MARTHE_KARYOKAN_CFG` | `test_config.py` | `homosapiens_hg19.cfg` of the original karyokan code |
+| `MARTHE_GENMAP` | `test_genmap.py` | GenMap binary (default `genmap` on the PATH) |
+
 `test_dispersion.py` checks the σ_c integral (levels and log Bayes factors between
 hypotheses, including small τ) against brute-force numerical integration, the region DM
 maximum, the exactness of the grid pruning and the chromosome-scale-distortion case on a
@@ -877,7 +891,9 @@ GenMap tracks, on the simKaryo simulations `Down_0_01`, `nonAffectedFemale_0_01`
 build, so it uses the hidden flag `--allow-partial`. With that flag, the build is detected
 from the chromosomes that are present, and the bundle, the arm scan and the BAM contig mapping
 are restricted to them. The inputs (`$MARTHE_E2E_DIR`, default `../work/e2e`; script
-`scripts/make_genmap.sh`, about 15 min on one thread):
+`scripts/make_genmap.sh`, about 15 min on one thread, which reads the hs37d5 FASTA from
+`$MARTHE_REF_GRCH37` and takes `genmap` and `samtools` from the PATH, or from `$MARTHE_GENMAP`
+and `$SAMTOOLS`; the simulations are read from `$MARTHE_SIM_DIR`):
 
     samtools faidx hs37d5.fa 21 22 X Y > ref/hs37d5_21_22_X_Y.fa && samtools faidx ref/hs37d5_21_22_X_Y.fa
     genmap index --version-check 0 -F ref/hs37d5_21_22_X_Y.fa -I genmap/index
@@ -961,7 +977,8 @@ from these tables without rerunning the benchmarks; see `paper/README.md`.
 Please cite marthe with the metadata in `CITATION.cff` (GitHub shows it under "Cite this
 repository"). The archived releases share the concept DOI
 [10.5281/zenodo.25245768](https://doi.org/10.5281/zenodo.25245768), which always resolves to the
-latest version, 2.0.2, the one described in the manuscript. Version 2.0.1 has the DOI
+latest version. Version 2.0.3 is the one described in the manuscript; its DOI will be added here
+once Zenodo has published it. Version 2.0.1 has the DOI
 [10.5281/zenodo.25392548](https://doi.org/10.5281/zenodo.25392548); the first archived version,
 2.0.0, has the DOI [10.5281/zenodo.25245769](https://doi.org/10.5281/zenodo.25245769). marthe is
 released under the MIT license (`LICENSE`).

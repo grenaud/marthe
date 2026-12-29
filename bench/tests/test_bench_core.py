@@ -1,5 +1,7 @@
 """Fast tests of the benchmark harness: labels, seeds, transforms, draws, competitor adapters,
 ChASM counts and result conversion."""
+import os
+
 import numpy as np
 import pytest
 
@@ -214,3 +216,34 @@ def test_gc_ext_covariate(fake_sources, tmp_path):
         acgt = sum(ch in "ACGT" for ch in w)
         assert np.isclose(g[i], sum(ch in "GC" for ch in w) / acgt, atol=1e-6)
     assert np.isnan(make_source.extended_gc([str(fa)], ["c2"], np.zeros(1, int), start[:1], length[:1]))[0]
+
+
+def test_spec_env_expansion(tmp_path, monkeypatch):
+    """load_spec expands ${NAME} from the environment (render_spec.py rules); MARTHE_WORK
+    defaults to <PROJECT>/work; an unset variable is an error naming it."""
+    env = {"MARTHE_WORK": "/w", "X_DIR": "/x"}
+    txt = "a: ${MARTHE_WORK}/b\nc: ${X_DIR}/d\ne: $X_DIR\nf: $${X_DIR}\n"
+    assert C.expand_spec_vars(txt, env) == "a: /w/b\nc: /x/d\ne: $X_DIR\nf: ${X_DIR}\n"
+    assert C.expand_spec_vars("${MARTHE_WORK}/s", {}) == os.path.join(C.PROJECT, "work") + "/s"
+    assert C.expand_spec_vars("${MARTHE_WORK}", {"MARTHE_WORK": ""}) == os.path.join(C.PROJECT, "work")
+    with pytest.raises(ValueError, match="NOPE_A, NOPE_B"):
+        C.expand_spec_vars("${NOPE_B} ${NOPE_A} ${NOPE_B}", {})
+    monkeypatch.setenv("MARTHE_WORK", str(tmp_path / "w"))
+    p = tmp_path / "s.json"
+    p.write_text('{"bundle": "${MARTHE_WORK}/bundles/b", "sources": {}}')
+    assert C.load_spec(str(p))["bundle"] == str(tmp_path / "w") + "/bundles/b"
+    monkeypatch.delenv("BENCH_TEST_UNSET_VAR", raising=False)
+    p.write_text('{"bundle": "${BENCH_TEST_UNSET_VAR}/b"}')
+    with pytest.raises(ValueError, match="BENCH_TEST_UNSET_VAR"):
+        C.load_spec(str(p))
+
+
+def test_evid_spec_paths_follow_marthe_work(monkeypatch):
+    """specs/full_v1_evid.yaml holds no absolute path: every path is under $MARTHE_WORK."""
+    pytest.importorskip("yaml")
+    monkeypatch.setenv("MARTHE_WORK", "/some/work")
+    spec = C.load_spec(os.path.join(C.BENCH, "specs", "full_v1_evid.yaml"))
+    paths = [spec["bundle"]] + list(spec["sources"].values())
+    paths += [v for ds in spec["datasets"] if isinstance(ds.get("baseline"), dict)
+              for v in ds["baseline"].values() if v not in ("none", "default")]
+    assert len(paths) > 20 and all(p.startswith("/some/work/") for p in paths)
