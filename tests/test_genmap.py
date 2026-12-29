@@ -12,8 +12,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pipeline_synth as S  # noqa: E402
 from marthelib import genmap  # noqa: E402
 
-GENMAP = "/home/ctools/GenMap-v1.3.0/genmap"
-PACK = "/net/well/pool/projects2/gabriel/marthe/work/genmap_test/pack_mask.py"
+# GenMap binary for the end-to-end test: $MARTHE_GENMAP, else genmap on the PATH (skipped if neither).
+GENMAP = os.environ.get("MARTHE_GENMAP") or shutil.which("genmap") or ""
+PACK = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts", "pack_mask.py")
 
 
 def _write_bedgraph(path, per, mappability=False):

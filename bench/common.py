@@ -34,7 +34,7 @@ for _p in (CODE, os.path.join(BENCH, "competitors")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-SAMTOOLS = os.environ.get("BENCH_SAMTOOLS", "/home/ctools/bin/samtools")
+SAMTOOLS = os.environ.get("BENCH_SAMTOOLS", "samtools")
 RSCRIPT = os.environ.get("BENCH_RSCRIPT", "Rscript")
 R_LIBS = os.environ.get("BENCH_R_LIBS", os.path.join(PROJECT, "third_party", "Rlib"))
 CHASM_EMPIRICAL = os.path.join(PROJECT, "third_party", "ChASM_RAnalyses", "ChASM_empirical.tsv")

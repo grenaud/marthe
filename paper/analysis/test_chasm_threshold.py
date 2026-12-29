@@ -1,6 +1,6 @@
 """pytest for chasm_threshold.py: the 4-significant-digit autoP / scaP flags of benchmark tables
 up to marthe 2.0.1 and the full-precision ones written since are both bounded correctly.
-Run:  nice -n 19 /home/ctools/bin/python3 -m pytest -q test_chasm_threshold.py"""
+Run:  nice -n 19 python3 -m pytest -q test_chasm_threshold.py"""
 import doctest
 import os
 import sys

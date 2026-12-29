@@ -1,4 +1,4 @@
-#!/home/ctools/bin/python3
+#!/usr/bin/env python3
 """Benchmark runner: marthe, ChASM, KaryoRxRy (+ recalibrated), Ry and Rx on identical read draws.
 
     run_bench.py SPEC.(json|yaml) [--out DIR] [--threads N] [--only-methods ...] [--dry]

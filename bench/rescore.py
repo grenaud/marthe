@@ -1,4 +1,4 @@
-#!/home/ctools/bin/python3
+#!/usr/bin/env python3
 """Re-score marthe draws offline under other karyotype / epsY prior policies.
 
     rescore.py [EVID ...] [-o OUTDIR] [--policies all|grid|gridX|default|NAME ...] [--show NAME ...]

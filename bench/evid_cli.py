@@ -1,4 +1,4 @@
-#!/home/ctools/bin/python3
+#!/usr/bin/env python3
 """Evidence sidecar (the marthe_evid format of run_bench.py) for saved counts of real libraries.
 
     evid_cli.py --bundle BUNDLE -o OUT.evid.npz [--baseline FILE | --no-baseline | --baseline-dir DIR]

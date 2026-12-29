@@ -59,14 +59,13 @@ streams.note_taken(_CLOSED_AT_START)
 
 __version__ = "2.0.1"
 DEFAULT_CONFIG = os.path.join(HERE, "data", "homo_sapiens.cfg")
-GENMAP_BIN = "/home/ctools/GenMap-v1.3.0/genmap"
 
 GENMAP_HELP = """\
 marthe needs GenMap mappability tracks computed on the exact reference FASTA
 ({ref}), including every decoy/alt contig the reads were aligned against.
 Make them once (the index is reused for every K; E=1 tolerates one damage/sequencing mismatch):
 
-  G=genmap   # GenMap >= 1.3, e.g. {genmap_bin}
+  G=genmap   # GenMap >= 1.3 (https://github.com/cpockrandt/genmap)
   $G index --version-check 0 -F {ref} -I GENMAP_INDEX
   for K in 35 50 75 100; do
     $G map --version-check 0 -I GENMAP_INDEX -O GENMAP_OUT/K${{K}}_E1 -K $K -E 1 -r -fs -T {threads}
@@ -184,21 +183,20 @@ def expand_genmap(specs, ref, threads=1):
     level deep (GENMAP_OUT/K35_E1/...).  Missing inputs raise a UserError with the GenMap recipe."""
     if not specs:
         raise UserError("no mappability track given (--genmap or --bundle).\n\n"
-                        + GENMAP_HELP.format(ref=ref, threads=threads, genmap_bin=GENMAP_BIN))
+                        + GENMAP_HELP.format(ref=ref, threads=threads))
     out = []
     for spec in specs:
         k, path = (spec.split("=", 1) if "=" in spec and not os.path.exists(spec) else (None, spec))
         if not os.path.exists(path):
             raise UserError("mappability input not found: %s\n\n%s" % (path, GENMAP_HELP.format(
-                ref=ref, threads=threads, genmap_bin=GENMAP_BIN)))
+                ref=ref, threads=threads)))
         if os.path.isdir(path) and not _has_tracks(path):
             subs = sorted(os.path.join(path, d) for d in os.listdir(path)
                           if os.path.isdir(os.path.join(path, d))
                           and _has_tracks(os.path.join(path, d)))
             if not subs:
                 raise UserError("no GenMap output (*.freq8, *.bedgraph, *.wig, *.mask.npz) in %s"
-                                "\n\n%s" % (path, GENMAP_HELP.format(ref=ref, threads=threads,
-                                                                    genmap_bin=GENMAP_BIN)))
+                                "\n\n%s" % (path, GENMAP_HELP.format(ref=ref, threads=threads)))
             out += subs
         else:
             out.append(spec)

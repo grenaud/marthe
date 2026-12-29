@@ -1,4 +1,4 @@
-#!/home/ctools/bin/python3
+#!/usr/bin/env python3
 """Make a benchmark SOURCE: a BAM (optionally pre-subsampled uniformly) + its per-read table + truth.
 
     make_source.py BAM --bundle BUNDLE [--ref REF] [--gc-ref FULL.fa] [--subsample FRAC --seed S]

@@ -1,4 +1,4 @@
-#!/home/ctools/bin/python3
+#!/usr/bin/env python3
 """Metrics, plots and a markdown summary from run_bench.py output.
 
     report.py OUT/bench.tsv [more.tsv ...] [-o REPORT_DIR]

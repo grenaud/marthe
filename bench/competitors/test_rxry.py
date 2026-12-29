@@ -1,4 +1,4 @@
-"""pytest for rxry.py.  Run:  nice -n 19 /home/ctools/bin/python3 -m pytest -q test_rxry.py
+"""pytest for rxry.py.  Run:  nice -n 19 python3 -m pytest -q test_rxry.py
 (single-threaded, tiny inputs).  The differential tests run the ORIGINAL scripts from third_party/
 (Python-2 print statements converted mechanically by _py2print.py; no python2 exists here) and the
 original RX_identifier.R via Rscript, on synthetic SAM / idxstats built from known counts."""
@@ -24,7 +24,7 @@ RY_ORIG = T + '/skoglund_ry/ry_compute.py'
 KARYO_ORIG = T + '/karyorxry/karyo_RxRy_script.py'
 RX_ORIG = T + '/mittnik_rx/RX_identifier.R'
 PY = sys.executable
-SAMTOOLS = os.environ.get('BENCH_SAMTOOLS') or shutil.which('samtools') or '/home/ctools/bin/samtools'
+SAMTOOLS = os.environ.get('BENCH_SAMTOOLS') or shutil.which('samtools') or 'samtools'
 HAVE_SAMTOOLS = os.path.isfile(SAMTOOLS) and os.access(SAMTOOLS, os.X_OK)
 RSCRIPT = shutil.which('Rscript') or '/usr/bin/Rscript'
 GRCH37 = [249250621, 243199373, 198022430, 191154276, 180915260, 171115067, 159138663, 146364022, 141213431,

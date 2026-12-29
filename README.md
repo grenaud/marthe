@@ -57,7 +57,29 @@ section 2) and the hs37d5 FASTA (`hs37d5.fa` with its `.fai`; 850 MB compressed)
     wget https://ftp.1000genomes.ebi.ac.uk/vol1/ftp/technical/reference/phase2_reference_assembly_sequence/hs37d5.fa.gz
     gunzip hs37d5.fa.gz && samtools faidx hs37d5.fa
 
-The test then takes about 1–2 minutes:
+Call the eight BAMs (about 1–2 minutes with 4 threads):
+
+    python3 marthe.py call --ref hs37d5.fa --bundle bundles/hs37d5_E1 \
+        --cache marthe_testdata/cache -t 4 -o results/test marthe_testdata/bam/*.bam
+
+`--cache marthe_testdata/cache` points to two precomputed tables shipped in the zip; without it
+they are computed on first use (about 8 minutes each). The call prints one line per sample:
+
+    #sample        call              posterior  P(male)    N      qc
+    CRU013_T18     Edwards_f         0.9795     4.436e-16  19478  dedup_by_position
+    CRU024_T21_2k  unaffectedfemale  0.5714     0.008424   1923   dedup_by_position,strong_alternative:Down_f,euploid_not_established
+    CRU024_T21     Down_f            1          2.893e-17  19516  dedup_by_position
+    sim_X0         Turner            1          1.399e-14  19892  dedup_by_position
+    sim_XX         unaffectedfemale  0.9993     1.436e-12  19636  dedup_by_position
+    sim_XXY        klinefelter       0.9999     1          19661  dedup_by_position
+    sim_XY         unaffectedmale    0.9995     1          19817  dedup_by_position
+    sim_XY_T21     Down_m            1          1          19645  dedup_by_position,region_outlier:1:142600000-147000000
+
+and writes `results/test.summary.tsv` (one row per sample) and `results/test.marthe.tsv` (one
+row per sample and karyotype; both described in section 3). `CRU024_T21_2k` is the trisomy 21
+library downsampled to about 2,000 reads: too few to establish the call, which the
+`euploid_not_established` flag reports.
+`run_test.sh` runs the same call and compares the calls with `expected_calls.tsv`:
 
     bash marthe_testdata/run_test.sh marthe.py bundles/hs37d5_E1 hs37d5.fa 4
 

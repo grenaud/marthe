@@ -1,4 +1,4 @@
-#!/home/ctools/bin/python3
+#!/usr/bin/env python3
 """Competitor sex/karyotype callers for the marthe benchmark (Python 3 re-implementations).
 
 Three methods, each reproducing the ORIGINAL decision rules exactly

@@ -1,4 +1,4 @@
-#!/home/ctools/bin/python3
+#!/usr/bin/env python3
 """log10_bf_vs_second and the rule-out of euploid calls from evidence sidecars, under any prior
 policy of rescore.py.
 
