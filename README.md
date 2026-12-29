@@ -42,7 +42,12 @@ Eight tiny hs37d5 BAMs (about 20,000 reads each; five simulated karyotypes and t
 trisomies from Rohrlach et al. 2024, one also at about 2,000 reads to show the
 `euploid_not_established` flag), with a step-by-step guide (`QUICKSTART.md`), a test script and
 the expected calls: [marthe_testdata.zip](https://drive.google.com/file/d/1g_2MC-k7IQxbR3lnx4JmPeejwKb4E_S4/view?usp=sharing)
-(9 MB). Besides the zip you need the hs37d5 FASTA (`hs37d5.fa` with its `.fai`) and the
+(9 MB). To download and unpack it from the command line:
+
+    wget -O marthe_testdata.zip 'https://drive.usercontent.google.com/download?id=1g_2MC-k7IQxbR3lnx4JmPeejwKb4E_S4&export=download&confirm=t'
+    unzip marthe_testdata.zip
+
+Besides the zip you need the hs37d5 FASTA (`hs37d5.fa` with its `.fai`) and the
 hs37d5 bundle (below); the test then takes about 1–2 minutes:
 
     bash marthe_testdata/run_test.sh marthe.py bundles/hs37d5_E1 hs37d5.fa 4
