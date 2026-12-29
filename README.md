@@ -11,7 +11,7 @@
 config file (unaffected female/male, trisomies, sex-chromosome aneuploidies, microdeletions,
 arm-level gains/losses). It is built for ancient DNA at a few thousand to a few million fragments.
 
-How it works, in short (details: `docs/design.md` and the manuscript; `docs/karyotype_model_spec.tex` is the original specification, written before the implementation):
+How it works, in short:
 
 * Each fragment is counted once, in the bin holding its leftmost reference position, and in a
   stratum given by its exact length and its reference GC. Single-end reads that reach the
