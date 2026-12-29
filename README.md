@@ -1,4 +1,4 @@
-# marthe 2 — karyotype inference from (ultra-)low-coverage shotgun data
+# marthe — karyotype inference from (ultra-)low-coverage shotgun data
 
 > **Dedication.** This software is dedicated to Marthe Gautier (1925–2022), who discovered the
 > extra chromosome 21 that causes Down syndrome and who suffered sexism in academia: for
