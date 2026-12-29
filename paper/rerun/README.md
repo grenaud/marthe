@@ -55,7 +55,7 @@ The input trees default to the layout of the published run under `$MARTHE_WORK` 
 | `PRESENT_DAY`  | `$MARTHE_WORK/manuscript/modern_wgs`            | the present-day run of `paper/benchmarks/06_present_day`: `bwa/bench`, `calls`, `qc`, `sources` |
 | `REAL_SAFETY`  | `$MARTHE_WORK/dev/sexprior/scratch/real_safety` | `{hs37d5,hg38,t2t,ena}.evid.npz`, four empirical-library sidecars of the pre-registered policy comparison (stage 1 only) |
 | (stage 6)      | `$MARTHE_WORK/{counts,bundles,runs/acen/loo/bl,runs/xbuild_real/bl}` | saved counts, bundles and leave-one-out baselines of the whole-library calls; see `scripts/recall_full.sh` |
-| `MARTHE_RESULTS` | (none)                                        | the extracted results archive `marthe-2.0.0-results/` (stage 13 only) |
+| `MARTHE_RESULTS` | (none)                                        | the extracted results archive `marthe-2.0.2-results/` (stage 13 only) |
 
 The scripts it calls are in `paper/analysis/` (`AN`), `paper/benchmarks/04_realds/`
 (`make_draws.py`, `summarize.py`; variables `REALDS_DRAWS`, `REALDS_SUMMARIZE`),

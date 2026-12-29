@@ -11,7 +11,7 @@ repository; the scripts here call them.
 |--------------------|---------------|
 | `figures/`         | Plot-only scripts that redraw every figure of the main text and the supplement from the archived summary tables. `make_all.py` runs them all. `figures/README.md` maps every figure and table of the manuscript to its results tables and code. |
 | `analysis/`        | The scripts that turn the benchmark outputs (per-draw calls, benches, rule-out tables) into the summary tables that the figures and the manuscript tables use. |
-| `analysis/stratum_assumption/` | The test of the assumption that the bias of a fragment depends only on its stratum (length x GC; Table S1) and the statistics of the shipped baselines quoted in the Baseline section. It runs in seconds from a 32 MB input folder of fragment counts and baselines (`MARTHE_STRATA_INPUTS`) and the bundle (`BUNDLE`); see its `README.md`. |
+| `analysis/stratum_assumption/` | The test of the assumption that the bias of a fragment depends only on its stratum (length x GC; Table S1) and the statistics of the shipped baselines quoted in the Baseline section. It runs in seconds from a 32 MB input folder of fragment counts and baselines (`MARTHE_STRATA_INPUTS`, archived in the results record as `stratum_assumption/inputs/`) and the bundle (`BUNDLE`); see its `README.md`. |
 | `benchmarks/`      | The benchmark setup, in the order of the Methods: data download, read pools, simulations, low-N and empirical downsampling, brewery alignment, present-day cell lines, competitor installation and the rule-out analysis. Specs that contain paths use `${MARTHE_WORK}/...` and are rendered with `benchmarks/render_spec.py`. |
 | `rerun/`           | The final rescoring pass that produced the published numbers. |
 | `env.example.sh`   | The shared environment for every script: copy it, edit the paths and `source` it. |
@@ -25,7 +25,7 @@ Every script reads its locations from these variables (see `env.example.sh`):
 |------------------|---------|
 | `MARTHE_CODE`    | repository root (scripts default it from their own location) |
 | `MARTHE_WORK`    | working directory for read pools, bundles, baselines and benchmark outputs |
-| `MARTHE_RESULTS` | the extracted results archive `marthe-2.0.0-results/` |
+| `MARTHE_RESULTS` | the extracted results archive `marthe-2.0.2-results/` |
 | `PY`, `SAMTOOLS`, `BWA`, `BREWERY` | the binaries to use |
 | `GCREF`          | the hs37d5 FASTA |
 | `BWAIDX`         | the BWA index of `GCREF` |
@@ -33,30 +33,37 @@ Every script reads its locations from these variables (see `env.example.sh`):
 
 ## Quick start: redraw all figures from the archived tables
 
-The per-draw and summary tables of every analysis are in `marthe-2.0.0-results.tar.gz`, archived
-at [10.5281/zenodo.25254250](https://doi.org/10.5281/zenodo.25254250). They are enough to redraw
+The per-draw and summary tables of every analysis are in `marthe-2.0.2-results.tar.gz`, archived
+at [10.5281/zenodo.25254249](https://doi.org/10.5281/zenodo.25254249). They are enough to redraw
 every figure; no read data or benchmark run is needed.
 
     # Python 3.8 or later with the pinned versions (numpy 1.22.1, pandas 1.5.3,
     # matplotlib 3.5.1, scipy 1.7.3)
     python3 -m pip install -r paper/requirements.txt
 
-    # download marthe-2.0.0-results.tar.gz from https://doi.org/10.5281/zenodo.25254250, then
-    tar xzf marthe-2.0.0-results.tar.gz
-    python3 paper/figures/make_all.py --results marthe-2.0.0-results --out figures_out
+    # download marthe-2.0.2-results.tar.gz from https://doi.org/10.5281/zenodo.25254249, then
+    tar xzf marthe-2.0.2-results.tar.gz
+    python3 paper/figures/make_all.py --results marthe-2.0.2-results --out figures_out
 
-The archive has four parts:
+The archive has these parts (its `README.md` describes every file):
 
 | directory          | used for |
 |--------------------|----------|
 | `main_brewery/`    | main text: reads aligned with brewery (simulations, empirical downsampling, method comparison, known libraries, aligner concordance) |
 | `supplement_bwa/`  | supplement: the same analyses with reads aligned with BWA |
 | `ruleout/`         | the rule-out analysis (flag rates, confident versus established calls, depth needed) |
-| `present_day_bwa/` | the present-day cell lines |
+| `present_day_bwa/` | the present-day cell lines (downsampling benchmark) |
+| `baseline_sensitivity/` | the brewery-read draws called with the BWA-trained baselines (alignment and baseline sensitivity) |
+| `chasm_threshold/` | the ChASM rows of the brewery benchmarks and the counts at the confidence thresholds 0.95 and 0.99 |
+| `stratum_assumption/` | inputs and outputs of `analysis/stratum_assumption/run.sh` (the stratum assumption, baseline statistics) |
+| `prior_policy/`    | the selection of the default prior policy among 42 candidates |
+| `full_depth_calls/` | the full-depth calls of the empirical libraries (three references, both aligners, default and legacy prior) and of the present-day cell lines |
+| `screen_survey/`   | the rerun of the screen on the 113 full-depth calls |
 
-Apart from their creation-date metadata, 19 of the 20 redrawn PDFs rasterize identically to the
-published ones. Fig. S5 differs slightly (at most 9 of 255 in 16 pixels at 100 dpi) because the
-archive stores one of its inputs rounded; see `figures/README.md`.
+`make_all.py` reads the first four.
+
+Apart from their creation-date metadata, the 20 redrawn PDFs rasterize identically to the
+published ones at 100 dpi; see `figures/README.md`.
 
 Rerunning the benchmarks themselves starts from the read data below and follows the numbered
 steps in `benchmarks/`; it needs the reference (hs37d5), BWA, samtools, brewery and a cluster.
@@ -81,11 +88,11 @@ steps in `benchmarks/`; it needs the reference (hs37d5), BWA, samtools, brewery 
   and European Nucleotide Archive run ERR14800371.
 - The ChASM empirical count table: https://github.com/BenRohrlach/ChASM_RAnalyses.
 - The reference bundles for hs37d5, GRCh38 and T2T-CHM13v2.0 with their baselines:
-  [10.5281/zenodo.25254250](https://doi.org/10.5281/zenodo.25254250).
+  [10.5281/zenodo.25254249](https://doi.org/10.5281/zenodo.25254249).
 
 ## Citation
 
 Cite marthe with the concept DOI
 [10.5281/zenodo.25245768](https://doi.org/10.5281/zenodo.25245768) (always the latest version;
 see `CITATION.cff`) and the data with
-[10.5281/zenodo.25254250](https://doi.org/10.5281/zenodo.25254250).
+[10.5281/zenodo.25254249](https://doi.org/10.5281/zenodo.25254249).

@@ -42,7 +42,7 @@ Mappability tracks come from GenMap ≥ 1.3 (https://github.com/cpockrandt/genma
 
 The data are eight small hs37d5 BAMs, about 20,000 reads each: five simulated karyotypes, two
 ancient trisomies from Rohrlach et al. 2024, and one of these trisomies downsampled to about
-2,000 reads ([marthe_testdata.zip](https://drive.google.com/file/d/1g_2MC-k7IQxbR3lnx4JmPeejwKb4E_S4/view?usp=sharing), 9 MB).
+2,000 reads ([marthe_testdata.zip](https://drive.google.com/file/d/1g_2MC-k7IQxbR3lnx4JmPeejwKb4E_S4/view?usp=sharing), 10 MB; also in the data record [10.5281/zenodo.25254249](https://doi.org/10.5281/zenodo.25254249)).
 marthe also needs the reference the reads were aligned to (hs37d5 FASTA with its `.fai`, 850 MB
 compressed) and the hs37d5 bundle with its baseline (225 MB, from Zenodo; section 2 explains
 how to build a bundle for another reference):
@@ -110,7 +110,7 @@ usable fragment length.
 ## 2. `prepare`: the reference bundle (once per reference and config)
 
 Ready-made bundles for hs37d5, GRCh38 and T2T-CHM13v2.0, each with its baseline, are archived at
-https://doi.org/10.5281/zenodo.25254250 (about 225 MB each). Download the `.npz`, `.json` and
+https://doi.org/10.5281/zenodo.25254249 (about 225 MB each). Download the `.npz`, `.json` and
 `.baseline.npz` of a build into one directory and pass `--bundle DIR/<name>`; you can then skip
 GenMap and `prepare`.
 
@@ -953,7 +953,7 @@ pericentromeric bins are slightly under-counted. Whole-genome tracks do not have
 The folder [`paper/`](paper/README.md) holds what the manuscript needs: the benchmark setup and
 specifications, the analysis scripts and the scripts that draw the figures. The per-draw and
 summary tables of every analysis, together with the reference bundles, are archived at
-[10.5281/zenodo.25254250](https://doi.org/10.5281/zenodo.25254250). All figures can be redrawn
+[10.5281/zenodo.25254249](https://doi.org/10.5281/zenodo.25254249). All figures can be redrawn
 from these tables without rerunning the benchmarks; see `paper/README.md`.
 
 ## Citation and license
@@ -961,7 +961,7 @@ from these tables without rerunning the benchmarks; see `paper/README.md`.
 Please cite marthe with the metadata in `CITATION.cff` (GitHub shows it under "Cite this
 repository"). The archived releases share the concept DOI
 [10.5281/zenodo.25245768](https://doi.org/10.5281/zenodo.25245768), which always resolves to the
-latest version. Version 2.0.1, the one described in the manuscript, has the DOI
+latest version, 2.0.2, the one described in the manuscript. Version 2.0.1 has the DOI
 [10.5281/zenodo.25392548](https://doi.org/10.5281/zenodo.25392548); the first archived version,
 2.0.0, has the DOI [10.5281/zenodo.25245769](https://doi.org/10.5281/zenodo.25245769). marthe is
 released under the MIT license (`LICENSE`).

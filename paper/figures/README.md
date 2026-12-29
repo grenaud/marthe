@@ -2,19 +2,20 @@
 
 `make_all.py` redraws the 20 figures of the main text and the Supplementary material, and writes
 the numbers of the data tables, from the benchmark results archived on Zenodo
-(`marthe-2.0.0-results.tar.gz`, doi:10.5281/zenodo.25254250) alone. It needs no read data, no
+(`marthe-2.0.2-results.tar.gz`, doi:10.5281/zenodo.25254249) alone. It needs no read data, no
 bundle and no benchmark run.
 
 ## How to run
 
 ```bash
 source paper/env.example.sh       # or set MARTHE_RESULTS yourself
-tar xzf marthe-2.0.0-results.tar.gz -C "$(dirname "$MARTHE_RESULTS")"
+tar xzf marthe-2.0.2-results.tar.gz -C "$(dirname "$MARTHE_RESULTS")"
 python3 paper/figures/make_all.py --results "$MARTHE_RESULTS" --out figures_out
 ```
 
-`--results` is the extracted `marthe-2.0.0-results/` directory (default: `$MARTHE_RESULTS`); it
-holds `main_brewery/`, `supplement_bwa/`, `ruleout/` and `present_day_bwa/`. Options: `--png`
+`--results` is the extracted `marthe-2.0.2-results/` directory (default: `$MARTHE_RESULTS`); it
+holds `main_brewery/`, `supplement_bwa/`, `ruleout/` and `present_day_bwa/`, which `make_all.py` reads,
+and the other folders described in the archive's `README.md`. Options: `--png`
 also writes a PNG of every figure; `--no-figures` writes the tables only; `--stored-tables`
 plots Fig. 6, S4, S5 and S6 from their stored summary tables (see "Precision" below); `--code`
 is the marthe code root (default: `$MARTHE_CODE`, else this repository; `bench/common.py` is
@@ -74,8 +75,8 @@ All tables are typeset by hand in the LaTeX sources; the files below hold their 
 | Known-karyotype libraries | `tab:known` | `R/main_brewery/headline_brewery_known_library_N50.tsv` | `T/tab_known.tsv` | `concordance.headline` |
 | Aligner concordance | `tab:supp-concordance` | `R/main_brewery/concordance_marthe_by_section.tsv` (default-prior rows) | `T/tab_supp_concordance.tsv` | `concordance.main` |
 | Known libraries, brewery vs BWA | `tab:supp-known-bwa` | `R/main_brewery/headline_brewery_known_library_N50.tsv` | `T/tab_supp_known_bwa.tsv` | `concordance.headline` |
-| Alignment and baseline sensitivity | `tab:supp-baseline` | `R/main_brewery/sensitivity_baseline_pooled.tsv` (default prior; class `all`, and `aneuploid` for the difference in aneuploid accuracy and its p) | `T/tab_supp_baseline.tsv` | `concordance.sensitivity` (needs the brewery-read draws with BWA-trained baselines, which are not in the results) |
-| Stratum assumption | `tab:supp-strata` | (not in the results archive) | (not written) | `analysis/stratum_assumption/separability.py` (`sep_{bwa,brewery}.summary.json`, keys `loo_LEN3` and `loo_GC3`: `r_true`, `sd_int`, `sd_pooled_chrom`, `max_abs_pooled_chrom`, medians and ranges), from the counts and leave-one-out baselines of the 15 training libraries; see `analysis/stratum_assumption/README.md` |
+| Alignment and baseline sensitivity | `tab:supp-baseline` | `R/main_brewery/sensitivity_baseline_pooled.tsv` (default prior; class `all`, and `aneuploid` for the difference in aneuploid accuracy and its p) | `T/tab_supp_baseline.tsv` | `concordance.sensitivity` (also needs the brewery-read draws with BWA-trained baselines: `R/baseline_sensitivity/draws_brewery_reads_bwa_baseline_{new,legacy}.tsv`) |
+| Stratum assumption | `tab:supp-strata` | `R/stratum_assumption/outputs/sep_{bwa,brewery}.summary.json` (keys `loo_LEN3` and `loo_GC3`: `r_true`, `sd_int`, `sd_pooled_chrom`, `max_abs_pooled_chrom`, medians and ranges) | (not written) | `analysis/stratum_assumption/separability.py` (`run.sh`), from the counts and leave-one-out baselines of the 15 training libraries, which are in `R/stratum_assumption/inputs/`; see `analysis/stratum_assumption/README.md` |
 
 The `.md` files next to the result tables are the same tables formatted for reading.
 
@@ -87,24 +88,24 @@ Fig. 1 to 5, S1 to S3 and S7 to S14 come out the same as in the analysis run. Th
 and rule-out summary tables are stored with 6 and 4 significant digits, while the analysis plotted
 them at full precision. `make_all.py` therefore recomputes them from the per-draw tables with
 the analysis functions (Fig. 6, S4, S6, and the right panel of S5). The only exception is the
-median depth needed to rule out the truth karyotype (`nn_truth_median`, left and middle panels of
-Fig. S5). It comes from the per-draw power table of the brewery evidence sidecars, which is not
-in the results, so it is plotted from the stored 4-digit value.
+median depth needed to rule out the truth karyotype (`nn_truth_reads_median`, left and middle
+panels of Fig. S5). It comes from the per-draw power table of the brewery evidence sidecars, which
+is not in the results, so it is plotted from the stored 4-digit value.
 
-Check (`make_all.py` on the extracted Zenodo archive; every PDF and the corresponding manuscript
-PDF rasterized at 100 dpi with MuPDF `mutool draw -r 100` and compared pixel by pixel; maximum and
-mean absolute difference over the RGB channels, 0-255):
+Check (`make_all.py` on the extracted archive `marthe-2.0.2-results`; every PDF and the
+corresponding manuscript PDF rasterized at 100 dpi with MuPDF `mutool draw -r 100` and compared
+pixel by pixel; maximum and mean absolute difference over the RGB channels, 0-255):
 
 | Figure | max | mean |
 |---|---|---|
-| 19 of the 20 figures (all but Fig. S5) | 0 | 0 |
-| Fig. S5 (`figS5_n_needed.pdf`) | 9 | 0.00015 (16 of 183,529 pixels, all in the left and middle panels) |
+| all 20 figures | 0 | 0 |
 
-The Fig. S5 difference is antialiasing of markers moved by less than 0.01 pixel, because
-`nn_truth_median` is rounded. With the full-precision values from the power table, the raster is
-identical. With `--stored-tables`, Fig. 6, S4, S5 and S6 differ from the manuscript by at most
-19 of 255 in 53 to 807 pixels, for the same reason. The PDF files themselves are not
-byte-identical to the manuscript's because they record their creation date.
+With `--stored-tables`, Fig. 6, S4, S5 and S6 differ from the manuscript by at most 19 of 255 in
+53 to 807 pixels, because those tables are rounded. The PDF files themselves are not
+byte-identical to the manuscript's because they record their creation date. With version 2.0.0
+of the archive (`marthe-2.0.0-results`), whose `ruleout/` tables predate the revised Fig. S5,
+the other 19 figures are identical as well, and Fig. S5 differs in its left and middle panels
+(see below).
 
 Units of Fig. S5 (revised figure). The depth n_needed that marthe reports counts retained
 fragments (a draw's `n_used`), while N, N* and N50 count sampled reads. The revised Fig. S5
@@ -114,9 +115,9 @@ left and middle panels from `nn_truth_reads_median`). The 2.0.0 results predate 
 only `nn_truth_median` (fragments); `make_all.py` then converts it with the median retention of
 the same draws, which moves two markers of the left and middle panels by 3.3 % (aDNA 45,X) and
 2.6 % (aDNA 47,XXY) and the others by at most 0.4 % (785 of 183,529 pixels differ from the
-analysis figure, at most 159 of 255). With the `ruleout/` tables of the revised analysis the
-raster differs from the analysis figure only by the 4-digit rounding (141 pixels, at most 14 of
-255).
+analysis figure, at most 159 of 255). With the `ruleout/` tables of the revised analysis (archive
+version 2.0.2) the raster is identical to the manuscript's figure and differs from the figure the
+analysis drew at full precision only by the 4-digit rounding (141 pixels, at most 14 of 255).
 
 The tables written by `make_all.py` match the typeset numbers. `tab_prior.tsv` is identical to
 the output of `analysis/prior_table.py` (default and legacy columns).

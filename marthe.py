@@ -57,7 +57,7 @@ from marthelib import streams  # noqa: E402
 
 streams.note_taken(_CLOSED_AT_START)
 
-__version__ = "2.0.1"
+__version__ = "2.0.2"
 DEFAULT_CONFIG = os.path.join(HERE, "data", "homo_sapiens.cfg")
 
 GENMAP_HELP = """\

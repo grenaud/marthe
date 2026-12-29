@@ -55,7 +55,7 @@ echo "$LIBS" | while read -r lib bwa brew; do
     put "$LOO_BWA/$lib.baseline.npz" "loo_bwa/$lib.baseline.npz"
     put "$LOO_BR/$lib.baseline.npz"  "loo_brewery/$lib.baseline.npz"
 done
-# shipped baselines (identical to the files of doi:10.5281/zenodo.25254250)
+# shipped baselines (identical to the files of doi:10.5281/zenodo.25254249)
 put zenodo/data/bundles/hs37d5_E1.baseline.npz         baselines/hs37d5_E1.baseline.npz
 put zenodo/data/bundles/hs37d5_E1.brewery.baseline.npz baselines/hs37d5_E1.brewery.baseline.npz
 # optional: the earlier BWA baseline that still had the centromere bins (gc_link.py lists its

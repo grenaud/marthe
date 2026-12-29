@@ -1,6 +1,6 @@
 """Distribution of the per-bin baseline factors beta_b in the shipped hs37d5 baselines
 (BWA-trained: <inputs>/baselines/hs37d5_E1.baseline.npz; brewery-trained:
-<inputs>/baselines/hs37d5_E1.brewery.baseline.npz; both on Zenodo, doi:10.5281/zenodo.25254250).
+<inputs>/baselines/hs37d5_E1.brewery.baseline.npz; both on Zenodo, doi:10.5281/zenodo.25254249).
 
 Reported over autosomal model bins (acen bins are not in the files; X, Y left out):
 * quantiles of |log beta|, share below 0.01 / 0.05 / 0.1, number above 0.1 / 0.2 and where;

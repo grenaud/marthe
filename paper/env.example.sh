@@ -12,8 +12,8 @@ export MARTHE_CODE=${MARTHE_CODE:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pw
 # EDIT: working directory for read pools, bundles, baselines and benchmark outputs. The scripts
 # keep the layout of the original run below it (bench/sources, manuscript/realds, brewery, ...).
 export MARTHE_WORK=${MARTHE_WORK:-/path/to/work}
-# EDIT: the extracted results archive marthe-2.0.0-results/ (doi:10.5281/zenodo.25254250)
-export MARTHE_RESULTS=${MARTHE_RESULTS:-/path/to/marthe-2.0.0-results}
+# EDIT: the extracted results archive marthe-2.0.2-results/ (doi:10.5281/zenodo.25254249)
+export MARTHE_RESULTS=${MARTHE_RESULTS:-/path/to/marthe-2.0.2-results}
 # downloaded public read data (paper/benchmarks/00_data writes here)
 export MARTHE_DATA=${MARTHE_DATA:-$MARTHE_WORK/data}
 # parent of third_party/ (ChASM R library, ChASM_RAnalyses panel, brewery source); bench/ reads
@@ -34,7 +34,7 @@ export BENCH_R_LIBS=${BENCH_R_LIBS:-$MARTHE_PROJECT/third_party/Rlib}
 # EDIT: hs37d5 FASTA (1000 Genomes phase 2 reference) and its BWA index prefix
 export GCREF=${GCREF:-/path/to/hs37d5.fa}
 export BWAIDX=${BWAIDX:-$GCREF}
-# marthe bundle (doi:10.5281/zenodo.25254250: hs37d5_E1.npz + .json); the benchmark specs
+# marthe bundle (doi:10.5281/zenodo.25254249: hs37d5_E1.npz + .json); the benchmark specs
 # expect it at ${MARTHE_WORK}/bundles/hs37d5_E1
 export BUNDLE=${BUNDLE:-$MARTHE_WORK/bundles/hs37d5_E1}
 

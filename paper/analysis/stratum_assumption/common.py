@@ -14,8 +14,8 @@ Input folder layout (every library under its short name):
   counts_brewery/<lib>.counts.npz    the same library aligned with brewery
   loo_bwa/<lib>.baseline.npz         leave-one-out baseline (the other 14 libraries), BWA
   loo_brewery/<lib>.baseline.npz     the same, brewery
-  baselines/hs37d5_E1.baseline.npz          shipped BWA-trained baseline (Zenodo 25254250)
-  baselines/hs37d5_E1.brewery.baseline.npz  shipped brewery-trained baseline (Zenodo 25254250)
+  baselines/hs37d5_E1.baseline.npz          shipped BWA-trained baseline (Zenodo 25254249)
+  baselines/hs37d5_E1.brewery.baseline.npz  shipped brewery-trained baseline (Zenodo 25254249)
   baselines/hs37d5_E1.with_acen.baseline.npz  optional: the earlier BWA baseline that still
                                               had the centromere bins (gc_link.py only)
 """

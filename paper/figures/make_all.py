@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Regenerate the 20 figures of the manuscript and its supplement, and the numbers of its data tables,
-from the published benchmark results alone (Zenodo, marthe-2.0.0-results.tar.gz, extracted).
+from the published benchmark results alone (Zenodo, marthe-2.0.2-results.tar.gz, extracted).
 
     python3 paper/figures/make_all.py --results MARTHE_RESULTS --out DIR [--png]
 
-MARTHE_RESULTS is the extracted directory marthe-2.0.0-results/ (subdirectories main_brewery,
+MARTHE_RESULTS is the extracted directory marthe-2.0.2-results/ (subdirectories main_brewery,
 supplement_bwa, ruleout, present_day_bwa).  Writes, under DIR:
   fig1_simulations.pdf ... fig6_ruleout_flag.pdf, figS1_kl_sex.pdf ... figS6_aligner_concordance.pdf,
   bwa_F1_simulations.pdf ... bwa_FS3_emp_known_euploid_hard_vs_soft.pdf   (the manuscript file names;
@@ -276,7 +276,7 @@ def extracts(R, T):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--results", default=os.environ.get("MARTHE_RESULTS"),
-                    help="extracted marthe-2.0.0-results directory (default: $MARTHE_RESULTS)")
+                    help="extracted marthe-2.0.2-results directory (default: $MARTHE_RESULTS)")
     ap.add_argument("--out", required=True, help="output directory")
     ap.add_argument("--png", action="store_true", help="also write a PNG of every figure")
     ap.add_argument("--code", default=lib.DEFAULTS["code"],
@@ -291,7 +291,7 @@ def main():
     R = os.path.abspath(a.results)
     for sub in ("main_brewery", "supplement_bwa", "ruleout", "present_day_bwa"):
         if not os.path.isdir(os.path.join(R, sub)):
-            ap.error("%s has no %s/ (expected the extracted marthe-2.0.0-results directory)" % (R, sub))
+            ap.error("%s has no %s/ (expected the extracted marthe-2.0.2-results directory)" % (R, sub))
     out = os.path.abspath(a.out)
     T = os.path.join(out, "tables")
     os.makedirs(T, exist_ok=True)

@@ -1,7 +1,7 @@
 # paper/analysis: from benchmark outputs to the analysis tables and figures
 
 These scripts turn the benchmark outputs (per-draw tables of the re-scored draws, `bench.tsv`,
-`ruleout.py` tables) into the analysis tables published on Zenodo (`marthe-2.0.0-results`) and the
+`ruleout.py` tables) into the analysis tables published on Zenodo (`marthe-2.0.2-results`) and the
 figures of the manuscript. They are the scripts of the published run with every hard-coded path
 replaced by an option; the computations are unchanged (see "Regression check" below).
 
