@@ -23,8 +23,10 @@ How it works, in short:
   panel is needed.
 * Karyotype `k` sets the dosage of each bin. Strays (ε, plus an extra Y-only εY), a mixture
   with an XX or XY partner (contamination or mosaicism, fraction c) and Dirichlet-multinomial
-  overdispersion (τ) are integrated out on grids. Posterior = config prior × marginal
-  likelihood.
+  overdispersion (τ) are integrated out on grids. Posterior = prior × marginal likelihood.
+* The karyotypes and their priors live in `data/homo_sapiens.cfg`: one line per karyotype,
+  ending with its birth incidence (for example `Down: a 21D 0.001`). Edit a copy and pass it
+  with `--config` to change them.
 
 ## Install
 
@@ -211,7 +213,8 @@ counts caches work unchanged. The fragments in these bins are not part of `N`, a
 not in `PREFIX.bins.tsv`. `--keep-centromeres` restores the full bin set, which was the
 behaviour before this change.
 
-**Karyotype priors.** The default prior policy (since 2026-12-13) is the config's birth
+**Karyotype priors.** The priors live in `data/homo_sapiens.cfg` (`--config`).
+The default prior policy (since 2026-12-13) is the config's birth
 incidences × P(sex) (section 6) with the X aneuploidies (klinefelter, Turner, XXX) at 10 × incidence
 (`--x-aneuploidy-scale 10`) and εY prior weights 1,1,0.3,0 for the karyotypes without a Y
 (`--epsY-prior-noY 1,1,0.3,0`). It is the policy `SX10_wnoY1,1,0.3,0` chosen by the
