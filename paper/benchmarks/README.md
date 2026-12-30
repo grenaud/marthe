@@ -17,7 +17,7 @@ variables and sets one BLAS thread per process; processes run under `nice -n 19`
 `MARTHE_WORK` the scripts keep the directory layout of the original run (`bench/sources`,
 `bench/results`, `manuscript/{lowN,realds,brewery,modern_wgs}`, `brewery/`, `runs/acen/loo/bl`),
 because the specifications name those paths. Downloaded reads go to `MARTHE_DATA` (default
-`$MARTHE_WORK/data`). The marthe bundle `hs37d5_E1` (doi:10.5281/zenodo.25254250) must be at
+`$MARTHE_WORK/data`). The marthe bundle `hs37d5_E1` (doi:10.5281/zenodo.25775736) must be at
 `$MARTHE_WORK/bundles/hs37d5_E1.{npz,json}`.
 
 Specifications that contain paths are templates with `${MARTHE_WORK}` (and job lists also

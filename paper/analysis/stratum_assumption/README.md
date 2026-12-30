@@ -57,7 +57,7 @@ under its short name:
 
 The 15 libraries are Oase, RISE580, BC25, cth842, HGDP01224, Ajv58, Labrana (La Braña), ATP2,
 HGDP00868, Bichon, irk034, HGDP00545, JHM06, SS6004475 and sf12. The two shipped baselines are
-also in the data record [10.5281/zenodo.25254249](https://doi.org/10.5281/zenodo.25254249),
+also in the data record [10.5281/zenodo.25775736](https://doi.org/10.5281/zenodo.25775736),
 with the bundle `hs37d5_E1.npz` + `hs37d5_E1.json` (220 MB), which the scripts need as well
 (`$BUNDLE` or `--bundle`, path without extension). The counts were made with the bundle and
 are rejected with any other.

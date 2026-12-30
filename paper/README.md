@@ -34,14 +34,15 @@ Every script reads its locations from these variables (see `env.example.sh`):
 ## Quick start: redraw all figures from the archived tables
 
 The per-draw and summary tables of every analysis are in `marthe-2.0.2-results.tar.gz`, archived
-at [10.5281/zenodo.25254249](https://doi.org/10.5281/zenodo.25254249). They are enough to redraw
+at [10.5281/zenodo.25775736](https://doi.org/10.5281/zenodo.25775736) (version 2.0.2 of the data record; all versions:
+[10.5281/zenodo.25254249](https://doi.org/10.5281/zenodo.25254249)). They are enough to redraw
 every figure; no read data or benchmark run is needed.
 
     # Python 3.8 or later with the pinned versions (numpy 1.22.1, pandas 1.5.3,
     # matplotlib 3.5.1, scipy 1.7.3)
     python3 -m pip install -r paper/requirements.txt
 
-    # download marthe-2.0.2-results.tar.gz from https://doi.org/10.5281/zenodo.25254249, then
+    wget https://zenodo.org/records/25775736/files/marthe-2.0.2-results.tar.gz
     tar xzf marthe-2.0.2-results.tar.gz
     python3 paper/figures/make_all.py --results marthe-2.0.2-results --out figures_out
 
@@ -95,4 +96,6 @@ steps in `benchmarks/`; it needs the reference (hs37d5), BWA, samtools, brewery 
 Cite marthe with the concept DOI
 [10.5281/zenodo.25245768](https://doi.org/10.5281/zenodo.25245768) (always the latest version;
 see `CITATION.cff`) and the data with
-[10.5281/zenodo.25254249](https://doi.org/10.5281/zenodo.25254249).
+[10.5281/zenodo.25254249](https://doi.org/10.5281/zenodo.25254249). The manuscript uses marthe 2.0.3,
+[10.5281/zenodo.25775731](https://doi.org/10.5281/zenodo.25775731), and version 2.0.2 of the data,
+[10.5281/zenodo.25775736](https://doi.org/10.5281/zenodo.25775736).

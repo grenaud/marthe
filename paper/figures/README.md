@@ -2,7 +2,7 @@
 
 `make_all.py` redraws the 20 figures of the main text and the Supplementary material, and writes
 the numbers of the data tables, from the benchmark results archived on Zenodo
-(`marthe-2.0.2-results.tar.gz`, doi:10.5281/zenodo.25254249) alone. It needs no read data, no
+(`marthe-2.0.2-results.tar.gz`, doi:10.5281/zenodo.25775736) alone. It needs no read data, no
 bundle and no benchmark run.
 
 ## How to run

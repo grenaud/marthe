@@ -6,11 +6,14 @@ license: MIT
 repository-code: "https://github.com/grenaud/marthe"
 version: "2.0.3"
 date-released: "2026-12-29"
-doi: "10.5281/zenodo.25245768"
+doi: "10.5281/zenodo.25775731"
 identifiers:
   - type: doi
     value: "10.5281/zenodo.25245768"
     description: "Concept DOI: all versions of marthe; resolves to the latest version"
+  - type: doi
+    value: "10.5281/zenodo.25775731"
+    description: "Version 2.0.3, the version described in the manuscript"
   - type: doi
     value: "10.5281/zenodo.25392548"
     description: "Version 2.0.1"
@@ -20,6 +23,9 @@ identifiers:
   - type: doi
     value: "10.5281/zenodo.25254249"
     description: "Reference bundles, test data and the benchmark tables of the manuscript (concept DOI: all versions)"
+  - type: doi
+    value: "10.5281/zenodo.25775736"
+    description: "Reference bundles, test data and the benchmark tables of the manuscript, version 2.0.2 (the version used in the manuscript)"
 authors:
   - family-names: "Altınkaya"
     given-names: "Işın"
